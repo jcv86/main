@@ -275,7 +275,7 @@ export default function Conozcamonos1Page() {
             borderRadius: '2px'
           }}
         >
-          <h2 className="text-2xl text-muted/90 dark:text-white mb-6" style={{ fontWeight: 500 }}>{question.question}</h2>
+          <h2 id={`c1-question-${question.id}`} className="text-2xl text-muted/90 dark:text-white mb-6" style={{ fontWeight: 500 }}>{question.question}</h2>
 
           {question.type === 'select' && (
             <div className="space-y-3">
@@ -346,6 +346,9 @@ export default function Conozcamonos1Page() {
             <div className="space-y-3">
               <div className="flex gap-2">
                 <textarea
+                  key={question.id}
+                  aria-labelledby={`c1-question-${question.id}`}
+                  disabled={validating || savingDraft || loading}
                   value={responses[question.id] || ''}
                   onChange={(e) => handleAnswer(e.target.value)}
                   className="flex-1 p-4 bg-background border border-border text-foreground"

@@ -500,9 +500,14 @@ try {
     await button('3-5 años').waitFor()
     await p.reload()
     await choose('3-5 años')
-    for (const text of ['Necesito preparar ejemplos para una entrevista.', 'Quiero mostrar mi experiencia en docencia.']) {
-      await p.getByPlaceholder('Escribe tu respuesta aquí o usa el micrófono...').fill(text)
+    for (const [question,text] of [
+      ['¿Qué es lo más desafiante en tu trabajo o carrera actualmente?', 'Necesito preparar ejemplos para una entrevista.'],
+      ['¿Cuál es tu objetivo principal para los próximos 90 días?', 'Quiero mostrar mi experiencia en docencia.'],
+    ]) {
+      const field = p.getByRole('textbox',{name:question,exact:true})
+      await field.fill(text)
       await button('Siguiente').click()
+      await field.waitFor({state:'detached'})
     }
     await choose('Solo/a')
     await choose('3-5 horas')
@@ -518,6 +523,8 @@ try {
     await p.getByText('Otro: Docencia por horas',{exact:true}).waitFor()
     const submitted = await db.query('select responses from public.canon_conozcamonos_1_responses where user_id=$1',[fixture.c1Pilot.id])
     assert.equal(submitted.rowCount,1); assert.deepEqual(submitted.rows[0].responses['1'],['Otro: Docencia por horas'])
+    assert.equal(submitted.rows[0].responses['3'],'Necesito preparar ejemplos para una entrevista.')
+    assert.equal(submitted.rows[0].responses['4'],'Quiero mostrar mi experiencia en docencia.')
     record('new_owner_completed_seven_c1_questions_draft_reload_receipt_and_recorrido')
     activeStep = 'full_a1_before_and_after_c2'
     const responses = JSON.parse(readFileSync(join(root,'fixtures.private.json'),'utf8')).ordinary
