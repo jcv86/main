@@ -220,6 +220,7 @@ function ShellNavigation({ pathname, flow, onNavigate }: { pathname: string; flo
               const state = stage?.state
               const completed = state === 'completed'
               const locked = state === 'locked'
+              const currentRestrictedStage = active && locked && (item.stageId === 'A2' || item.stageId === 'A3')
               const Icon = item.icon
               const content = (
                 <>
@@ -237,10 +238,10 @@ function ShellNavigation({ pathname, flow, onNavigate }: { pathname: string; flo
                   </span>
                   <span className="min-w-0 flex-1 truncate">{item.label}{item.stageId === 'A3' && flow.practicePath === 'persona' ? ' · opcional' : ''}</span>
                   {item.stageId ? (
-                    <span role="img" className="flex h-5 w-5 shrink-0 items-center justify-center" aria-label={completed ? 'Completado' : locked ? 'Bloqueado' : state === 'active' ? 'En curso' : 'Disponible'}>
+                    <span role="img" className="flex h-5 w-5 shrink-0 items-center justify-center" aria-label={completed ? 'Completado' : currentRestrictedStage ? 'Etapa actual' : locked ? 'Bloqueado' : state === 'active' ? 'En curso' : 'Disponible'}>
                       {completed ? (
                         <Check className="h-3.5 w-3.5 text-success" />
-                      ) : locked ? (
+                      ) : locked && !currentRestrictedStage ? (
                         <Lock className="h-3.5 w-3.5 text-muted-foreground/55" />
                       ) : (
                         <Circle className={cn('h-2.5 w-2.5', state === 'active' && 'fill-current text-[hsl(var(--dtc-indigo-300))]')} />
@@ -268,7 +269,7 @@ function ShellNavigation({ pathname, flow, onNavigate }: { pathname: string; flo
               )
 
               return locked ? (
-                <div key={item.href} aria-disabled="true" className={itemClassName}>
+                <div key={item.href} aria-disabled={currentRestrictedStage ? undefined : true} aria-current={currentRestrictedStage ? 'location' : undefined} className={itemClassName}>
                   {content}
                 </div>
               ) : (
