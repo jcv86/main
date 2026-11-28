@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { checkContactDelivery } from './test-contact-delivery'
+void checkContactDelivery().catch(error => { console.error(error); process.exitCode = 1 })
 
 function source(path: string) {
   return readFileSync(join(process.cwd(), path), 'utf8')

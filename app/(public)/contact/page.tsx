@@ -6,8 +6,9 @@ import { Mail, Phone, MapPin, Send, Check, AlertCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { ContactDraft, useContactMode } from "@/components/contact-delivery"
 
-type FormState = "idle" | "loading" | "success" | "error"
+type FormState = "idle" | "loading" | "success" | "error" | "draft"
 
 const CONTACT_WHATSAPP = "https://wa.me/56963160187?text=Hola!%20Tengo%20una%20consulta%20sobre%20Despega%20Tu%20Carrera"
 
@@ -31,6 +32,7 @@ const CONTACT_FAQS = [
 ]
 
 export default function ContactPage() {
+  const direct = useContactMode()
   const [formState, setFormState] = useState<FormState>("idle")
   const [formData, setFormData] = useState({
     name: "",
@@ -47,6 +49,7 @@ export default function ContactPage() {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    if (!direct) { setFormState("draft"); return }
     setFormState("loading")
     setErrorMessage("")
 
@@ -166,8 +169,9 @@ export default function ContactPage() {
               </div>
 
               <Button type="submit" disabled={formState === "loading" || formState === "success"} className="h-12 w-full bg-cyan font-semibold text-black hover:bg-cyan/90">
-                {formState === "loading" ? "Enviando..." : <><Send className="mr-2 h-4 w-4" aria-hidden />Enviar mensaje</>}
+                {formState === "loading" ? "Enviando..." : <><Send className="mr-2 h-4 w-4" aria-hidden />{direct ? "Enviar mensaje" : "Preparar correo"}</>}
               </Button>
+              {(formState === "error" || formState === "draft") && <ContactDraft form={formData} />}
 
               <p className="text-center text-xs text-purple/40">
                 No compartas contraseñas ni códigos de verificación. Lee nuestra{" "}

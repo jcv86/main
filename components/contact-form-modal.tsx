@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { Mail, Loader2, CheckCircle2, AlertCircle } from "lucide-react"
+import { ContactDraft, useContactMode } from "@/components/contact-delivery"
 
 interface ContactFormModalProps {
   open: boolean
@@ -14,6 +15,7 @@ interface ContactFormModalProps {
 }
 
 export function ContactFormModal({ open, onOpenChange }: ContactFormModalProps) {
+  const direct = useContactMode(open)
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -21,11 +23,12 @@ export function ContactFormModal({ open, onOpenChange }: ContactFormModalProps) 
     message: "",
   })
   const [loading, setLoading] = useState(false)
-  const [status, setStatus] = useState<"idle" | "success" | "error">("idle")
+  const [status, setStatus] = useState<"idle" | "success" | "error" | "draft">("idle")
   const [errorMessage, setErrorMessage] = useState("")
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!direct) { setStatus("draft"); return }
     setLoading(true)
     setStatus("idle")
     setErrorMessage("")
@@ -185,13 +188,14 @@ export function ContactFormModal({ open, onOpenChange }: ContactFormModalProps) 
                 Enviado
               </>
             ) : (
-              "Enviar Consulta"
+              direct ? "Enviar consulta" : "Preparar correo"
             )}
           </Button>
+          {(status === "error" || status === "draft") && <ContactDraft form={formData} />}
 
           {/* Footer Note */}
           <p className="text-xs text-muted-foreground text-center">
-            Nos comprometemos a responder dentro de 24 horas.{" "}
+            No compartas contraseñas ni códigos de verificación.{" "}
             <a href="/privacy" className="text-purple hover:text-purple font-medium">
               Revisa nuestra política de privacidad
             </a>
