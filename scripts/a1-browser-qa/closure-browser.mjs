@@ -476,6 +476,7 @@ try {
   assert.equal(await sectionPage.getByRole('button',{name:'Mi búsqueda guardada',exact:true}).getAttribute('aria-pressed'),'true')
   await suitable.waitFor()
   assert.equal(await unrelated.count(),0)
+  assert.equal(await sectionPage.getByText(/Sin objetivo declarado registrado/).count(),0)
   await check(sectionPage,'a4-saved-results')
   record('saved_radar_after_reload_shows_matching_job_without_occupational_risk_prevention')
   await startPhase('resume-offer')

@@ -31,8 +31,9 @@ export function JourneyContextCard({ context, canOpenA2 = false, canOpenA3 = fal
       <div>
         <h2 className="text-xl font-semibold text-foreground">Tu contexto para explorar oportunidades</h2>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Estos registros describen tu recorrido. No miden preparación laboral ni acreditan habilidades o requisitos de una oferta.</p>
-        {context.identity.status === 'available' ? <p className="mt-3 break-words text-sm text-foreground"><span className="font-semibold">Objetivo declarado:</span> {context.identity.targetRole} <span className="text-muted-foreground">· Identidad profesional · {dateLabel(context.identity.updatedAt)}</span></p>
-          : <p className="mt-3 text-sm text-muted-foreground">{context.identity.status === 'unavailable' ? 'Tu objetivo declarado no está disponible en este momento.' : 'Sin objetivo declarado registrado. Puedes elegirlo en los filtros de búsqueda.'}</p>}
+        {context.identity.status === 'available' ? <p className="mt-3 break-words text-sm text-foreground"><span className="font-semibold">Cargo de referencia en Identidad profesional:</span> {context.identity.targetRole} <span className="text-muted-foreground">· {dateLabel(context.identity.updatedAt)}. La búsqueda usa los filtros que eliges en el Radar.</span></p>
+          : context.identity.status === 'unavailable' ? <p className="mt-3 text-sm text-muted-foreground">No pudimos consultar el cargo de tu Identidad profesional. Esto no cambia tu búsqueda en el Radar.</p>
+          : !compact && <p className="mt-3 text-sm text-muted-foreground">Todavía no has indicado un cargo en Identidad profesional. Puedes buscar ofertas con tu propio objetivo en el Radar.</p>}
       </div>
       {context.status === 'degraded' && <p role="status" className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-muted-foreground">Parte del contexto no está disponible. Conservamos los registros que pudimos verificar; puedes seguir buscando ofertas y volver a cargar esta página para reintentar.</p>}
       {context.status === 'empty' && <p className="text-sm text-muted-foreground">Aún no hay registros completados para este contexto. Puedes seguir buscando con tus propios filtros.</p>}
