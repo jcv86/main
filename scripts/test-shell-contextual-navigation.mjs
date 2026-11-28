@@ -13,7 +13,7 @@ const requirements = [
   ['canonical journey state', shell.includes('flow.cards.find') && shell.includes("state === 'completed'")],
   ['active state label', shell.includes("'En curso'")],
   ['locked state label', shell.includes("'Bloqueado'")],
-  ['locked navigation disabled', shell.includes('aria-disabled="true"')],
+  ['locked navigation disabled unless it is the current location', shell.includes("aria-disabled={currentRestrictedStage ? undefined : 'true'}") && shell.includes("aria-current={currentRestrictedStage ? 'location' : undefined}")],
 ]
 
 const failures = requirements.filter(([, passed]) => !passed)

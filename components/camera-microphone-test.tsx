@@ -104,7 +104,7 @@ export function CameraMicrophoneTest({ isOpen, onClose, onTestComplete, intervie
             Verificación de Cámara y Micrófono
           </DialogTitle>
           <DialogDescription className="text-white/70 text-sm">
-            <strong>IMPORTANTE:</strong> La cámara y micrófono son obligatorios para {interviewType === 'Coach' ? 'esta sesión de coaching' : 'la entrevista con Sofia'}. Ambos dispositivos deben estar funcionando correctamente.
+            Puedes completar la práctica en modo texto, sin cámara ni micrófono.
           </DialogDescription>
         </DialogHeader>
 
@@ -113,7 +113,7 @@ export function CameraMicrophoneTest({ isOpen, onClose, onTestComplete, intervie
           <Alert className="bg-[rgba(170,70,170,0.1)] border-[rgba(170,70,170,0.3)]">
             <Info className="h-4 w-4 text-[rgb(170,70,170)]" />
             <AlertDescription className="text-white/80">
-                  La cámara y el micrófono son <strong>OBLIGATORIOS</strong> para {interviewType === 'Coach' ? 'esta sesión de coaching' : 'la entrevista con Sofia'}.
+              Solo necesitas ambos dispositivos si quieres continuar en modo audiovisual.
             </AlertDescription>
           </Alert>
 

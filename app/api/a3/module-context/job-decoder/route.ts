@@ -28,10 +28,30 @@ export async function GET() {
       )
     }
 
+    const { data: days, error: handoffError } = await supabase
+      .from('a2_user_task_completions')
+      .select('day, submission, completed_at')
+      .eq('user_id', currentUser.id)
+      .in('day', [32, 33, 34])
+      .not('completed_at', 'is', null)
+      .order('completed_at', { ascending: false })
+      .limit(12)
+    const handoff = [32, 33, 34].flatMap(day => {
+      const submission = days?.find(row => row.day === day)?.submission
+      if (!submission || typeof submission !== 'object' || Array.isArray(submission)) return []
+      const read = (key: string) => typeof submission[key] === 'string' ? submission[key].trim().slice(0, 4000) : ''
+      const summary = read('summary')
+      const evidence = read('evidence')
+      const reflection = read('reflection')
+      return summary || evidence || reflection ? [{ day, summary, evidence, reflection }] : []
+    })
     return NextResponse.json({
       success: true,
+      ownerId: currentUser.id,
       cvBuilder: extractCvContext(data?.deliverable),
-    })
+      handoff,
+      handoffUnavailable: Boolean(handoffError),
+    }, { headers: { 'Cache-Control': 'private, no-store' } })
   } catch (error) {
     console.error('[v0] Job decoder context error:', error)
     return NextResponse.json(
