@@ -112,6 +112,7 @@ export function AnswerArchitectureStudio() {
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [completion, setCompletion] = useState<CompletionSummary | null>(null)
   const [timerSeconds, setTimerSeconds] = useState<number | null>(null)
+  const [practiceQuestion, setPracticeQuestion] = useState('')
   const saving = useRef(false)
   const ownerGeneration = useRef(0)
 
@@ -124,6 +125,7 @@ export function AnswerArchitectureStudio() {
       ownerGeneration.current++; saving.current = false
       setDraft(EMPTY_ANSWER_ARCHITECTURE_DRAFT); setCompletion(null); setSubmitting(false); setSubmitError(null)
       setContext(EMPTY_CONTEXT); setContextError(null); setContextLoading(true); setTimerSeconds(null)
+      setPracticeQuestion('')
     },
     enabled: !completion,
   })
@@ -253,9 +255,9 @@ export function AnswerArchitectureStudio() {
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="font-medium text-white">Contexto verificado</p>
-                  <p className="text-sm text-white/50">
-                    Recuperado del CV y del Decodificador de Ofertas; no se puntúa desde datos inventados en el navegador.
+                  <p className="font-medium text-white">Tu punto de partida</p>
+                  <p className="text-sm text-white/70">
+                    Recuperamos tu CV y el análisis que guardaste en el Decodificador. No necesitas volver a ingresarlos.
                   </p>
                 </div>
                 {contextLoading && <Badge variant="outline">Cargando</Badge>}
@@ -273,7 +275,7 @@ export function AnswerArchitectureStudio() {
 
               {!contextLoading && !contextError && (
                 <div className="mt-4 space-y-4">
-                  <div className="grid gap-3 md:grid-cols-3">
+                  <div className="grid gap-3 sm:grid-cols-2">
                     <div className="rounded-lg bg-black/20 p-3">
                       <p className="text-xs uppercase tracking-wide text-white/40">Oferta</p>
                       <p className="mt-1 text-sm font-medium text-white">
@@ -290,12 +292,6 @@ export function AnswerArchitectureStudio() {
                         {context.cvSkills.slice(0, 3).join(' · ') || 'Sin competencias recuperadas'}
                       </p>
                     </div>
-                    <div className="rounded-lg bg-black/20 p-3">
-                      <p className="text-xs uppercase tracking-wide text-white/40">Preguntas probables</p>
-                      <p className="mt-1 text-sm text-white/70">
-                        {context.likelyQuestions[0] || 'Sin preguntas recuperadas'}
-                      </p>
-                    </div>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {contextTags.map((tag) => (
@@ -304,6 +300,27 @@ export function AnswerArchitectureStudio() {
                       </Badge>
                     ))}
                   </div>
+                  <section aria-labelledby="questions-from-decoder" className="space-y-3 rounded-xl border border-cyan-400/25 bg-cyan-400/5 p-4">
+                    <h2 id="questions-from-decoder" className="font-semibold text-white">Preguntas del Decodificador · {context.likelyQuestions.length}</h2>
+                    {context.likelyQuestions.length ? (
+                      <>
+                        <p className="text-sm text-white/70">Elige una pregunta para enfocar la revisión de tu historia STAR. Tu borrador no cambiará.</p>
+                        <ol className="space-y-2">
+                          {context.likelyQuestions.map((question, index) => (
+                            <li key={index}>
+                              <Button type="button" variant="outline" aria-pressed={practiceQuestion === question}
+                                disabled={!draftReady || submitting}
+                                className="h-auto min-h-11 w-full justify-start whitespace-normal gap-3 text-left aria-pressed:border-cyan-300 aria-pressed:bg-cyan-400/15"
+                                onClick={() => setPracticeQuestion(question)}>
+                                <span className="shrink-0 text-cyan-200">{index + 1}.</span><span className="min-w-0 break-words">{question}</span>
+                              </Button>
+                            </li>
+                          ))}
+                        </ol>
+                        <a href="#practica-star" className="inline-flex min-h-11 items-center text-sm font-medium text-cyan-200 underline">Ir a la práctica STAR</a>
+                      </>
+                    ) : <p className="text-sm text-white/70">No encontramos preguntas guardadas. Puedes usar la pregunta de práctica sugerida.</p>}
+                  </section>
                 </div>
               )}
             </div>
@@ -315,7 +332,7 @@ export function AnswerArchitectureStudio() {
         <fieldset disabled={submitting || !draftReady} className="min-w-0 grid gap-6 lg:grid-cols-[1fr_310px]">
           <legend className="sr-only">Editor de respuestas</legend>
           <div className="space-y-6">
-            <Card className="rounded-[2px] border-white/10 bg-white/[0.03] p-6">
+            <Card className="rounded-xl border-white/10 bg-white/[0.03] p-4 sm:p-6">
               <div className="mb-5 flex items-center gap-3">
                 <FileText className="h-5 w-5 text-[rgb(200,130,200)]" />
                 <div>
@@ -357,6 +374,8 @@ export function AnswerArchitectureStudio() {
                   onChange={(value) => update('strengthEvidence', value)}
                   placeholder="Mi principal fortaleza es... Por ejemplo... El resultado fue..."
                 />
+                <div id="practica-star" className="scroll-mt-24 space-y-2">
+                {practiceQuestion && <p className="rounded-lg bg-cyan-400/10 p-3 text-sm text-cyan-100"><strong>Pregunta de práctica:</strong> {practiceQuestion}</p>}
                 <TextAreaField
                   label="Historia de desafío STAR"
                   description="Ordena situación, tu acción y resultado conocido. Puedes señalar un dato pendiente sin inventarlo."
@@ -366,9 +385,9 @@ export function AnswerArchitectureStudio() {
                   minHeight="min-h-52"
                 />
                 <EvidenceFeedback
-                  key={ownerId}
+                  key={practiceQuestion ? JSON.stringify([ownerId, practiceQuestion]) : ownerId}
                   disabled={submitting}
-                  question="Cuéntame un desafío: ¿qué ocurrió, qué hiciste tú y cuál fue el resultado?"
+                  question={practiceQuestion || 'Cuéntame un desafío: ¿qué ocurrió, qué hiciste tú y cuál fue el resultado?'}
                   answer={draft.challengeStar}
                   context={[context.jobTitle, context.company].filter(Boolean).join(' · ')}
                   onApplyAttempt={(answer) => update('challengeStar', answer)}
@@ -379,6 +398,7 @@ export function AnswerArchitectureStudio() {
                     return { ...current, practiceHistory: JSON.stringify([...history, review].slice(-3)) }
                   })}
                 />
+                </div>
                 <TextAreaField
                   label="¿Por qué deberían contratarte?"
                   description="Cierra conectando valor, evidencia y contribución futura al cargo."
