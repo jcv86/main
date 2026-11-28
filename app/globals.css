@@ -33,12 +33,13 @@ button,
   padding: 0.5rem 1rem;
 }
 
-/* Prevent input fields from resizing */
-input:not([type="checkbox"]):not([type="radio"]),
-textarea,
-select {
+/* Standalone fields fill the available space; inline fields may share a row
+   with an action. Keep zero specificity so explicit control sizing wins. */
+:where(input:not([type="checkbox"]):not([type="radio"]), textarea, select) {
   min-height: 44px;
-  min-width: 100%;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* Prevent cards/containers from collapsing */
