@@ -1,11 +1,12 @@
 import { Ratelimit } from '@upstash/ratelimit'
 import { Redis } from '@upstash/redis'
 import { Resend } from 'resend'
+import { NextResponse } from 'next/server'
 import { CONTACT_INBOX, processContact } from '@/lib/contact/delivery'
 
 export const dynamic = 'force-dynamic'
 const configured = () => Boolean(process.env.RESEND_API_KEY && process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN)
-const json = (body: object, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
+const json = (body: object, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
 export function GET() {
   return json({ mode: configured() ? 'form' : 'draft' })
 }
