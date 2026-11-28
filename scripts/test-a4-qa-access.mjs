@@ -230,7 +230,7 @@ function harness(options = {}) {
     'lib/a4/qa-entitlement.ts', 'lib/a4/access-control.ts',
     'lib/journey/service.ts', 'lib/journey/flow.ts', 'lib/journey/flow-service.ts',
     'lib/journey/a2-day-access.ts', 'lib/journey/transitions.ts',
-    'lib/a2/server-progress.ts', 'lib/a2/practice-path.ts', 'lib/auth/server-user.ts', 'lib/auth/pilot-access.ts',
+    'lib/a2/server-progress.ts', 'lib/a2/practice-path.ts', 'lib/a3/module-catalog.ts', 'lib/auth/server-user.ts', 'lib/auth/pilot-access.ts',
   ])
   function load(path) {
     if (loaded.has(path)) return loaded.get(path)

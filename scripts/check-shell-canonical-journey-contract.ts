@@ -29,6 +29,20 @@ function flow(overrides: Partial<FlowInput>) {
   })
 }
 
+const extensionInput = {
+  access: { a1: true, a2: true, a3: true, a4: false },
+  currentModule: 'A3',
+  completedA3Modules: ['career-mirror', 'value-mining-lab', 'cv-builder-studio', 'job-decoder'],
+}
+const afterDecoder = flow({ ...extensionInput, highestA2DayUnlocked: 35, completedA2Days: Array.from({ length: 34 }, (_, i) => i + 1) })
+assert.equal(afterDecoder.next.href, '/despega/a2/dia-35')
+assert.match(afterDecoder.next.label, /Validar checkpoint/)
+const beforeArchitecture = flow({ ...extensionInput, highestA2DayUnlocked: 42, completedA2Days: Array.from({ length: 41 }, (_, i) => i + 1) })
+assert.equal(beforeArchitecture.next.href, '/despega/a2/dia-42')
+const architectureCheckpoint = flow({ ...extensionInput, highestA2DayUnlocked: 43, completedA2Days: Array.from({ length: 42 }, (_, i) => i + 1) })
+assert.equal(architectureCheckpoint.next.href, '/despega/a2/dia-43')
+assert.equal(architectureCheckpoint.next.title, 'Arquitectura de Respuestas')
+
 const baselinePending = flow({
   profile: {
     ...profile,
