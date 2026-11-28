@@ -527,7 +527,12 @@ export function AnswerArchitectureStudio() {
                 ['structureReviewed', 'Revisé contexto, acción propia y resultado conocido en mi relato.'],
                 ['contextReviewed', 'Revisé que mis ejemplos respondan la pregunta sin atribuir requisitos nuevos.'],
                 ['factsConfirmed', 'Confirmo que son mis hechos. No añadí experiencia, cifras ni competencias; lo desconocido queda pendiente.'],
-              ] as const).map(([key, label]) => <label key={key} className="flex items-start gap-3 text-sm text-white/70"><input type="checkbox" className="mt-1 h-4 w-4" checked={draft[key] === 'true'} onChange={(event) => update(key, String(event.target.checked))} /><span>{label}</span></label>)}
+              ] as const).map(([key, label]) => (
+                <label key={key} className="grid min-h-11 min-w-0 cursor-pointer grid-cols-[1.125rem_minmax(0,1fr)] items-start gap-3 rounded-lg border border-white/10 px-3 py-2.5 text-sm font-normal normal-case leading-relaxed tracking-normal text-white/85 hover:border-cyan-400/40">
+                  <input type="checkbox" className="mt-0.5 h-[1.125rem] w-[1.125rem] !min-h-0 !min-w-0 accent-cyan-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300" checked={draft[key] === 'true'} onChange={(event) => update(key, String(event.target.checked))} />
+                  <span className="min-w-0 break-words">{label}</span>
+                </label>
+              ))}
               <p className="text-xs text-white/45">Es una confirmación propia. No certifica la veracidad ni la calidad de una respuesta.</p>
             </Card>
 
