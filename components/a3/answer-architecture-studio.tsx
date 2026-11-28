@@ -29,6 +29,7 @@ import {
   EMPTY_ANSWER_ARCHITECTURE_DRAFT,
   SAMPLE_ANSWER_ARCHITECTURE,
   countAnswerWords,
+  hasAnswerWork, restoreAnswerDraft,
   type AnswerArchitectureContext,
   type AnswerArchitectureDraft,
 } from '@/lib/a3/answer-architecture'
@@ -52,6 +53,8 @@ const EMPTY_CONTEXT: AnswerArchitectureContext = {
 
 interface ContextPayload {
   success?: boolean
+  caseId?: string
+  savedPractice?: unknown
   context?: AnswerArchitectureContext
   error?: string
 }
@@ -100,7 +103,7 @@ function TextAreaField({
   )
 }
 
-export function AnswerArchitectureStudio() {
+export function AnswerArchitectureStudio({ caseId }: { caseId: string }) {
   const router = useRouter()
   const [draft, setDraft] = useState<AnswerArchitectureDraft>(
     EMPTY_ANSWER_ARCHITECTURE_DRAFT,
@@ -112,36 +115,40 @@ export function AnswerArchitectureStudio() {
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [completion, setCompletion] = useState<CompletionSummary | null>(null)
   const [timerSeconds, setTimerSeconds] = useState<number | null>(null)
-  const [practiceQuestion, setPracticeQuestion] = useState('')
+  const practiceQuestion = context.likelyQuestions.includes(draft.selectedQuestion || '') ? draft.selectedQuestion || '' : ''
   const saving = useRef(false)
   const ownerGeneration = useRef(0)
 
-  const { clearDraft, ready: draftReady, ownerId, error: draftError, retry: retryDraft } = useA3DraftStorage({
+  const { clearDraft, ready: draftReady, ownerId, error: draftError, retry: retryDraft, unassigned } = useA3DraftStorage({
     moduleId: 'answer-architecture',
+    caseId,
     legacyKey: ANSWER_ARCHITECTURE_DRAFT_KEY,
     value: draft,
-    onRestore: (stored) => setDraft({ ...EMPTY_ANSWER_ARCHITECTURE_DRAFT, ...(stored as Partial<AnswerArchitectureDraft>) }),
+    onRestore: (stored) => setDraft(restoreAnswerDraft(stored)),
     onReset: () => {
       ownerGeneration.current++; saving.current = false
       setDraft(EMPTY_ANSWER_ARCHITECTURE_DRAFT); setCompletion(null); setSubmitting(false); setSubmitError(null)
       setContext(EMPTY_CONTEXT); setContextError(null); setContextLoading(true); setTimerSeconds(null)
-      setPracticeQuestion('')
     },
-    enabled: !completion,
+    enabled: !completion && !contextLoading && !contextError,
   })
 
   useEffect(() => {
     if (!ownerId) return
     const controller = new AbortController()
     setContextLoading(true); setContextError(null)
-    void fetch('/api/a3/module-context/answer-architecture', {
+    void fetch('/api/a3/module-context/answer-architecture' + '?caso=' + encodeURIComponent(caseId), {
       credentials: 'include',
       cache: 'no-store', signal: controller.signal,
     })
       .then(async (response) => {
         const payload = (await response.json().catch(() => ({}))) as ContextPayload
         if (!response.ok) throw new Error(payload.error || 'No pudimos cargar el contexto.')
-        if (!controller.signal.aborted) setContext(payload.context || EMPTY_CONTEXT)
+        if (payload.caseId !== caseId) throw new Error('La oferta cambió. Vuelve a Mi Recorrido para elegirla.')
+        if (!controller.signal.aborted) {
+          setContext(payload.context || EMPTY_CONTEXT)
+          if (payload.savedPractice) setDraft(current => hasAnswerWork(current) ? current : restoreAnswerDraft(payload.savedPractice))
+        }
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return
@@ -151,7 +158,7 @@ export function AnswerArchitectureStudio() {
       })
       .finally(() => { if (!controller.signal.aborted) setContextLoading(false) })
     return () => controller.abort()
-  }, [ownerId])
+  }, [ownerId, caseId])
 
   useEffect(() => {
     if (timerSeconds === null || timerSeconds <= 0) return
@@ -190,7 +197,7 @@ export function AnswerArchitectureStudio() {
         moduleId: 'answer-architecture',
         moduleNumber: 5,
         responses: [draft.selfIntroduction, draft.motivation, draft.strengthEvidence, draft.challengeStar, draft.whyHire, draft.timing30, draft.timing45, draft.timing60],
-        deliverable: draft,
+        deliverable: { ...draft, applicationCaseId: caseId },
       })
       if (submittedOwner !== ownerGeneration.current) return
       clearDraft(draft)
@@ -262,7 +269,7 @@ export function AnswerArchitectureStudio() {
                 <div>
                   <p className="font-medium text-white">Tu punto de partida</p>
                   <p className="text-sm text-white/70">
-                    Recuperamos tu CV y el análisis que guardaste en el Decodificador. No necesitas volver a ingresarlos.
+                    {caseId === 'general' ? 'Práctica sin oferta vinculada. Tus respuestas no se atribuirán a una vacante.' : 'Recuperamos tu CV y el análisis de esta oferta. No necesitas volver a ingresarlos.'}
                   </p>
                 </div>
                 {contextLoading && <Badge variant="outline">Cargando</Badge>}
@@ -274,7 +281,7 @@ export function AnswerArchitectureStudio() {
               {contextError && (
                 <div className="mt-4 flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                  {contextError}
+                  {contextError} <Link href="/despega/recorrido" className="underline">Volver a Mi Recorrido</Link>
                 </div>
               )}
 
@@ -316,7 +323,7 @@ export function AnswerArchitectureStudio() {
                               <Button type="button" variant="outline" aria-pressed={practiceQuestion === question}
                                 disabled={!draftReady || submitting}
                                 className="h-auto min-h-11 w-full justify-start whitespace-normal gap-3 text-left aria-pressed:border-cyan-300 aria-pressed:bg-cyan-400/15"
-                                onClick={() => setPracticeQuestion(question)}>
+                                onClick={() => update('selectedQuestion', question)}>
                                 <span className="shrink-0 text-cyan-200">{index + 1}.</span><span className="min-w-0 break-words">{question}</span>
                               </Button>
                             </li>
@@ -334,7 +341,11 @@ export function AnswerArchitectureStudio() {
 
         {!draftReady && <div className="space-y-3"><p role="status" className="text-sm text-slate-300">{draftError || 'Recuperando tus respuestas en este dispositivo…'}</p>{draftError && <Button variant="outline" onClick={retryDraft}>Volver a intentar</Button>}</div>}
         {draftReady && draftError && <p role="status" className="text-sm text-amber-200">{draftError}</p>}
-        <fieldset disabled={submitting || !draftReady} className="grid min-w-0 gap-5">
+        {draftReady && !contextLoading && !contextError && !hasAnswerWork(draft) && hasAnswerWork(restoreAnswerDraft(unassigned)) && <div className="rounded-lg border p-3">
+          <p>Tienes un borrador anterior sin oferta identificada. Úsalo aquí solo si corresponde a esta práctica.</p>
+          <Button type="button" variant="outline" onClick={() => setDraft({ ...restoreAnswerDraft(unassigned), selectedQuestion: '', practiceHistory: '', factsConfirmed: '', contextReviewed: '', structureReviewed: '' })}>Usar mi borrador anterior aquí</Button>
+        </div>}
+        <fieldset disabled={submitting || !draftReady || contextLoading || Boolean(contextError)} className="grid min-w-0 gap-5">
           <legend className="sr-only">Editor de respuestas</legend>
           <div className="min-w-0 space-y-5">
             <Card id="mensaje-profesional" className="scroll-mt-24 rounded-xl border-white/10 bg-white/[0.03] p-4 sm:p-6">

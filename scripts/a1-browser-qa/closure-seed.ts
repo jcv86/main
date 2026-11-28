@@ -86,7 +86,8 @@ async function main() {
       create table public.a2_user_bitacora(id uuid primary key default gen_random_uuid(),user_id uuid not null,mood integer,created_at timestamptz default now());
       create table public.a2_user_daily_actions(id uuid primary key default gen_random_uuid(),user_id uuid not null,completada boolean default false,fecha_accion timestamptz,created_at timestamptz default now());
       create table public.a2_day1_submissions(id uuid primary key default gen_random_uuid(),user_id uuid not null,analysis_score numeric,pass_fail_status text,analysis_result jsonb,created_at timestamptz default now());
-      create table public.a3_module_completion(id uuid primary key default gen_random_uuid(),user_id uuid not null,module_id text,module_number integer,best_score numeric,total_attempts integer,completed_at timestamptz);
+      create table public.a3_module_completion(id uuid primary key default gen_random_uuid(),user_id uuid not null,module_id text,module_number integer,best_score numeric,total_attempts integer,completed_at timestamptz,deliverable jsonb);
+      create table public.a3_session_attempts(id uuid primary key default gen_random_uuid(),user_id uuid not null,module_id text,status text,session_completed_at timestamptz,deliverable jsonb);
       create table public.a4_qa_entitlements(user_id uuid primary key,expires_at timestamptz);
       create table public.user_gamification_profile(user_id uuid primary key,current_level integer,total_xp integer,interview_streak integer,best_interview_streak integer,total_interviews_completed integer,total_tips_earned_free integer,total_tips_earned_premium integer,badges jsonb,achievements jsonb);
       create table public.a3_training_module_completions(id uuid primary key default gen_random_uuid(),user_id uuid not null,xp_amount integer,is_first_completion boolean);
@@ -98,7 +99,7 @@ async function main() {
     // not replace or widen either canonical outcome policy or outcome table grants.
     for (const table of [
       'a1_tests_results', 'a2_user_route_progress', 'a2_route_recommendations',
-      'a2_user_bitacora', 'a2_user_daily_actions', 'a2_day1_submissions', 'a3_module_completion',
+      'a2_user_bitacora', 'a2_user_daily_actions', 'a2_day1_submissions', 'a3_module_completion', 'a3_session_attempts',
       'a4_qa_entitlements', 'user_gamification_profile', 'a3_training_module_completions',
       'a4_module_progress', 'user_dtc_balance', 'v1_analytics',
     ]) {

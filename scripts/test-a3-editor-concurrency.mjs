@@ -147,27 +147,29 @@ test('switching account cannot attach a pending CV save or read to the new edito
 })
 test('answer editor freezes the submitted snapshot and never removes a newer draft', async () => {
   const draft = { ...answers.EMPTY_ANSWER_ARCHITECTURE_DRAFT, selfIntroduction: 'Mi intento', motivation: 'Mi interés', strengthEvidence: 'Mi ejemplo', challengeStar: 'Mi desafío', whyHire: 'Mi contribución', timing30: 'Corto', timing45: 'Medio', timing60: 'Largo', factsConfirmed: 'true', structureReviewed: 'true', contextReviewed: 'true' }
-  window.localStorage.setItem(key('answer-architecture'), JSON.stringify(draft))
-  globalThis.fetch = async () => response({ context: null })
+  const caseId = 'synthetic-case', draftKey = key('answer-architecture') + ':case:' + caseId
+  window.localStorage.setItem(draftKey, JSON.stringify(draft))
+  globalThis.fetch = async () => response({ context: null, caseId })
   const pending = deferred()
-  const ui = renderer('components/a3/answer-architecture-studio.tsx', 'AnswerArchitectureStudio', {}, { complete: () => pending.promise }); await ui.flush()
+  const ui = renderer('components/a3/answer-architecture-studio.tsx', 'AnswerArchitectureStudio', {caseId}, { complete: input => { assert.equal(input.deliverable.applicationCaseId, caseId); return pending.promise } }); await ui.flush()
   const save = button(ui.tree, 'Completar Arquitectura'); const saving = save.props.onClick()
   assert.equal(nodes(ui.tree).find(node => node.type === 'fieldset').props.disabled, true)
   nodes(ui.tree).find(node => node.props?.label === 'Historia de desafío STAR').props.onChange('Texto nuevo no enviado')
   assert.equal(nodes(ui.tree).find(node => node.props?.label === 'Historia de desafío STAR').props.value, draft.challengeStar)
   const feedback = nodes(ui.tree).find(node => node.type === 'EvidenceFeedback')
   assert.equal(feedback.props.disabled, true)
-  const newer = { ...draft, challengeStar: 'Borrador más reciente' }; window.localStorage.setItem(key('answer-architecture'), JSON.stringify(newer))
+  const newer = { ...draft, challengeStar: 'Borrador más reciente' }; window.localStorage.setItem(draftKey, JSON.stringify(newer))
   pending.resolve({ success: true }); await saving; await ui.flush()
-  assert.deepEqual(JSON.parse(window.localStorage.getItem(key('answer-architecture'))), newer)
+  assert.deepEqual(JSON.parse(window.localStorage.getItem(draftKey)), newer)
   ui.unmount()
 })
 test('answer editor remounts its feedback and clears context when the owner changes', async () => {
   const auth = { userId: OWNER, listeners: new Set() }
   const draft = { ...answers.EMPTY_ANSWER_ARCHITECTURE_DRAFT, challengeStar: 'Ejemplo privado de la cuenta anterior.' }
-  window.localStorage.setItem(key('answer-architecture'), JSON.stringify(draft))
-  globalThis.fetch = async () => response({ context: null })
-  const ui = renderer('components/a3/answer-architecture-studio.tsx', 'AnswerArchitectureStudio', {}, { auth }); await ui.flush()
+  const caseId = 'synthetic-case'
+  window.localStorage.setItem(key('answer-architecture') + ':case:' + caseId, JSON.stringify(draft))
+  globalThis.fetch = async () => response({ context: null, caseId })
+  const ui = renderer('components/a3/answer-architecture-studio.tsx', 'AnswerArchitectureStudio', {caseId}, { auth }); await ui.flush()
   const before = nodes(ui.tree).find(node => node.type === 'EvidenceFeedback')
   assert.equal(before.props.answer, draft.challengeStar); assert.equal(before.key, OWNER)
   auth.userId = 'synthetic-other-owner'

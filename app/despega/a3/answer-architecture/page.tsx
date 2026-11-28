@@ -1,14 +1,31 @@
 import { AnswerArchitectureStudio } from '@/components/a3/answer-architecture-studio'
 import { A3ModuleAccessGate } from '@/components/a3-module-access-gate'
+import Link from 'next/link'
+import { redirect } from 'next/navigation'
+import { createClient } from '@/lib/supabase/server'
+import { listApplicationCases, isApplicationCaseId } from '@/lib/a3/application-cases'
 
-export default function AnswerArchitecturePage() {
+export default async function AnswerArchitecturePage({ searchParams }: { searchParams: Promise<{ caso?: string | string[]; from?: string }> }) {
+  const { caso, from } = await searchParams
+  if (caso === undefined) {
+    const db = await createClient()
+    const { data: { user } } = await db.auth.getUser()
+    if (!user) redirect('/auth/signin?next=/despega/a3/answer-architecture')
+    let selected: string
+    try { selected = (await listApplicationCases(db, user.id)).cases[0]?.id ?? 'general' }
+    catch { return <p role="alert">No pudimos recuperar tu oferta. <Link href="/despega/recorrido">Volver a Mi Recorrido</Link></p> }
+    const query = new URLSearchParams({ caso: selected })
+    if (typeof from === 'string' && /^\/despega\/a2\/dia-\d{1,2}$/.test(from)) query.set('from', from)
+    redirect('/despega/a3/answer-architecture?' + query)
+  }
+  if (caso !== 'general' && !isApplicationCaseId(caso)) return <p>Este análisis no está disponible. <Link href="/despega/recorrido">Elegir una oferta</Link></p>
   return (
     <A3ModuleAccessGate
       moduleId="answer-architecture"
       moduleNumber={5}
       moduleTitle="Arquitectura de Respuestas"
     >
-      <AnswerArchitectureStudio />
+      <AnswerArchitectureStudio key={caso} caseId={caso} />
     </A3ModuleAccessGate>
   )
 }

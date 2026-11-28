@@ -12,6 +12,7 @@ import { validateJobDecoderSubmission } from '@/lib/a3/job-decoder-validation'
 import { extractCvContext } from '@/lib/a3/job-decoder'
 import { validateAnswerArchitectureSubmission } from '@/lib/a3/answer-architecture-validation'
 import { extractAnswerArchitectureContext } from '@/lib/a3/answer-architecture'
+import { findApplicationCase } from '@/lib/a3/application-cases'
 import { validateCoachPracticeSubmission } from '@/lib/a3/coach-practice-validation'
 import { extractCoachPracticeContext } from '@/lib/a3/coach-practice'
 import { validateCommunicationGymSubmission } from '@/lib/a3/communication-gym-validation'
@@ -121,7 +122,10 @@ export async function POST(request: NextRequest) {
         { cvBuilder: extractCvContext(cvCompletion?.deliverable) },
       )
     } else if (module.id === 'answer-architecture') {
-      const [cvResult, decoderResult] = await Promise.all([
+      const submitted = body.deliverable as Record<string, unknown> | null
+      const caseId = submitted?.applicationCaseId
+      if (typeof caseId !== 'string') return NextResponse.json({ error: 'Actualiza la página para confirmar con qué oferta estás practicando. Conservamos tu borrador.' }, { status: 409 })
+      const [cvResult, selected] = await Promise.all([
         supabase
           .from('a3_module_completion')
           .select('module_id, deliverable, completed_at')
@@ -130,20 +134,13 @@ export async function POST(request: NextRequest) {
           .order('completed_at', { ascending: false })
           .limit(1)
           .maybeSingle(),
-        supabase
-          .from('a3_module_completion')
-          .select('module_id, deliverable, completed_at')
-          .eq('user_id', userId)
-          .in('module_id', ['job-decoder', 'module-4'])
-          .order('completed_at', { ascending: false })
-          .limit(1)
-          .maybeSingle(),
+        caseId === 'general' ? null : findApplicationCase(supabase, userId, caseId),
       ])
+      if (caseId !== 'general' && !selected) return NextResponse.json({ error: 'La oferta seleccionada ya no está disponible en tu cuenta.' }, { status: 404 })
 
-      if (cvResult.error || decoderResult.error) {
+      if (cvResult.error) {
         console.error('[v0] Answer architecture context error:', {
           cv: cvResult.error,
-          decoder: decoderResult.error,
         })
         return NextResponse.json(
           { error: 'No pudimos verificar el CV y la oferta analizada.' },
@@ -154,10 +151,10 @@ export async function POST(request: NextRequest) {
       validation = validateAnswerArchitectureSubmission(
         module,
         body.responses,
-        body.deliverable,
+        { ...submitted, applicationCaseId: selected?.id ?? null },
         extractAnswerArchitectureContext(
           cvResult.data?.deliverable,
-          decoderResult.data?.deliverable,
+          selected?.analysis,
         ),
       )
     } else if (module.id === 'coach-practice-room') {

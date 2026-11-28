@@ -13,15 +13,16 @@ export function removeA3DraftIfUnchanged(storage: Pick<Storage, 'getItem' | 'rem
   return true
 }
 
-export function createA3DraftStorageKey(userId: string, moduleId: A3ModuleId): string {
+export function createA3DraftStorageKey(userId: string, moduleId: A3ModuleId, caseId?: string): string {
   const normalizedUserId = userId.trim()
   if (!normalizedUserId) throw new Error('A user scope is required for A3 drafts.')
 
-  return `${A3_DRAFT_PREFIX}:${encodeURIComponent(normalizedUserId)}:module:${moduleId}:draft`
+  return `${A3_DRAFT_PREFIX}:${encodeURIComponent(normalizedUserId)}:module:${moduleId}:draft` + (caseId ? ':case:' + encodeURIComponent(caseId) : '')
 }
 
 interface UseA3DraftStorageOptions<T> {
   moduleId: A3ModuleId
+  caseId?: string
   legacyKey: string
   value: T
   onRestore: (stored: unknown) => void
@@ -31,6 +32,7 @@ interface UseA3DraftStorageOptions<T> {
 
 export function useA3DraftStorage<T>({
   moduleId,
+  caseId,
   legacyKey,
   value,
   onRestore,
@@ -39,6 +41,7 @@ export function useA3DraftStorage<T>({
 }: UseA3DraftStorageOptions<T>) {
   const [storageKey, setStorageKey] = useState<string | null>(null)
   const [ready, setReady] = useState(false)
+  const [unassigned, setUnassigned] = useState<unknown>(null)
   const [ownerId, setOwnerId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [authRevision, setAuthRevision] = useState(0)
@@ -57,7 +60,7 @@ export function useA3DraftStorage<T>({
       identityGeneration.current++
       owner.current = null
       scope.current = null
-      setOwnerId(null); setStorageKey(null); setReady(false)
+      setOwnerId(null); setStorageKey(null); setReady(false); setUnassigned(null)
       if (resetRef.current) resetRef.current()
       else restoreRef.current(initialValue.current)
       setAuthRevision(version => version + 1)
@@ -80,14 +83,20 @@ export function useA3DraftStorage<T>({
         if (!active || !user) return
         if (requestedGeneration !== identityGeneration.current) return
 
-        const scopedKey = createA3DraftStorageKey(user.id, moduleId)
+        const scopedKey = createA3DraftStorageKey(user.id, moduleId, caseId)
         if (scope.current && scope.current !== scopedKey) {
           if (resetRef.current) resetRef.current()
           else restoreRef.current(initialValue.current)
         }
         scope.current = scopedKey
         let stored: string | null = null
-        try { stored = window.localStorage.getItem(scopedKey) }
+        try {
+          stored = window.localStorage.getItem(scopedKey)
+          if (caseId) {
+            const previous = window.localStorage.getItem(createA3DraftStorageKey(user.id, moduleId))
+            try { setUnassigned(previous ? JSON.parse(previous) : null) } catch { setUnassigned(null) }
+          }
+        }
         catch { setError('No pudimos leer el borrador de este dispositivo. Puedes continuar y guardar en tu cuenta.') }
         if (stored) {
           try {
@@ -113,7 +122,7 @@ export function useA3DraftStorage<T>({
     return () => {
       active = false
     }
-  }, [legacyKey, moduleId, authRevision])
+  }, [legacyKey, moduleId, caseId, authRevision])
 
   useEffect(() => {
     if (!ready || !storageKey || !enabled) return
@@ -128,5 +137,5 @@ export function useA3DraftStorage<T>({
   }, [storageKey])
 
   const retry = useCallback(() => setAuthRevision(version => version + 1), [])
-  return { clearDraft, ready, ownerId, error, retry }
+  return { clearDraft, ready, ownerId, error, retry, unassigned }
 }
