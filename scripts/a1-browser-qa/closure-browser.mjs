@@ -538,7 +538,14 @@ try {
     const initialGoal = 'Quiero mostrar mi experiencia en docencia.'
     const goal = 'Preparar una entrevista para un cargo docente.'
     const printed = async stage => {
-      const pdf = await p.pdf({path:join(evidence,`a1-synthetic-${stage}.pdf`),format:'A4',preferCSSPageSize:true})
+      await p.emulateMedia({media:'print'})
+      let pdf
+      try {
+        const paper = await p.evaluate(() => [document.documentElement,document.body].map(el=>[
+          getComputedStyle(el).colorScheme,getComputedStyle(el).backgroundColor]))
+        assert.deepEqual(paper,[['light','rgb(255, 255, 255)'],['light','rgb(255, 255, 255)']],stage+' paper')
+        pdf = await p.pdf({path:join(evidence,`a1-synthetic-${stage}.pdf`),format:'A4',preferCSSPageSize:true,printBackground:true})
+      } finally { await p.emulateMedia({media:'screen'}) }
       const content = execFileSync('pdftotext',['-','-'],{input:pdf,encoding:'utf8'}).replace(/\s+/g,' ')
       for (const text of ['Lo que declaraste en C1',initialGoal,'Interpretación de tus preferencias en A1','Tus cuatro dimensiones',pattern]) assert.ok(content.includes(text),`${stage}: ${text}`)
       const ids = [...content.matchAll(/Pregunta (\d+):/g)].map(match=>Number(match[1])).sort((a,b)=>a-b)

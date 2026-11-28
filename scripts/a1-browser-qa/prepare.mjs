@@ -40,7 +40,16 @@ import {createClient} from '@/lib/supabase/server'
 import {loadA1Report} from '@/lib/reports/user-report-data'
 import {A1CanonicalReport} from '@/components/a1-canonical-report'
 export const dynamic='force-dynamic'
-export default async function Page(){const s=await createClient();const {data:{user},error}=await s.auth.getUser();if(error||!user)redirect('/login');const report=await loadA1Report(user.id);return report?<A1CanonicalReport report={report}/>:<h1>Aún no hay una evaluación de laboratorio</h1>}
+export default async function Page(){
+  const s=await createClient();const {data:{user},error}=await s.auth.getUser();if(error||!user)redirect('/login')
+  const report=await loadA1Report(user.id)
+  if(!report)return <h1>Aún no hay una evaluación de laboratorio</h1>
+  // Before the canonical profile migration, this lab represents downstream progress with actual completed A2 days.
+  // The later fresh-participant test uses the unmodified production layout, not this fixture adapter.
+  const days=await s.from('a2_user_task_completions').select('day').eq('user_id',user.id).not('completed_at','is',null).limit(1)
+  if(days.error)throw new Error('No se pudo leer el avance sintético')
+  return <A1CanonicalReport report={report} routeReady={report.reviewable && report.hasC2Context && Boolean(days.data?.length)}/>
+}
 `)
 write('app/despega/career-identity/page.tsx', `import {redirect} from 'next/navigation'
 import {createClient} from '@/lib/supabase/server'
