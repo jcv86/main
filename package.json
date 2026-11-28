@@ -3,7 +3,7 @@
   "version": "5.0.0",
   "private": true,
   "scripts": {
-    "build": "npm run check:report-quality && next build",
+    "build": "npm run check:report-quality && next build && node scripts/check-production-route-connections.cjs",
     "dev": "next dev",
     "lint": "next lint",
     "start": "next start",
