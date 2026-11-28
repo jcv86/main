@@ -11,6 +11,7 @@ import { verifyEarlyObjective, verifySavedObjective } from './closure-objective.
 import { captureUiJsonResponse } from './closure-response.mjs'
 import { choiceControlLayout } from './closure-control-layout.mjs'
 import { verifyCaseHandoff } from './closure-case-handoff.mjs'
+import { checkSection } from './section-layout.mjs'
 
 const { root, app, repo, status, evidence } = closureLab()
 const fixture = readClosureFixtures(root)
@@ -453,7 +454,12 @@ try {
 
   await startPhase('case-handoff')
   activeStep = 'case_handoff'
-  await verifyCaseHandoff({ db, base, alpha, beta, page:await alphaContext.newPage(), other:await betaContext.newPage(), api, record })
+  const sectionPage = await alphaContext.newPage()
+  const check = (page, name) => checkSection(page,name,evidence,record)
+  await sectionPage.goto(base+'/despega/a4/job-matching')
+  await sectionPage.getByRole('button',{name:'Mi búsqueda guardada',exact:true}).waitFor()
+  await check(sectionPage,'a4-search')
+  await verifyCaseHandoff({ db, base, alpha, beta, page:sectionPage, other:await betaContext.newPage(), api, record, check })
 
   assert.deepEqual(javascriptErrors,[])
   assert.equal(blockedHosts.size,0,'Real tested pages must not require any remote browser resource')

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 
 // Invoked exclusively by closure-browser in its disposable, authenticated lab.
-export async function verifyCaseHandoff({db,base,alpha,beta,page,other,api,record}) {
+export async function verifyCaseHandoff({db,base,alpha,beta,page,other,api,record,check}) {
   const map = base + '/despega/recorrido', studio = '/despega/a3/answer-architecture?caso='
   const old = randomUUID(), current = randomUUID(), foreign = randomUUID()
   const offer = company => ({jobTitle:'Analista',company,jobPosting:'Fuente: https://example.invalid/aviso/' + company,
@@ -32,6 +32,8 @@ export async function verifyCaseHandoff({db,base,alpha,beta,page,other,api,recor
   await db.query(`update public.despega_journey_state set current_a2_day=43,highest_a2_day_unlocked=43,metadata='{"a2_horizon":60}' where user_id=$1`,[alpha.id])
   await page.goto(map)
   const card = page.getByRole('region',{name:'Tu caso de postulación'})
+  await card.waitFor()
+  await check(page,'application-case')
   assert.equal(await card.getByRole('link',{name:'Abrir fuente registrada'}).getAttribute('href'),'https://example.invalid/aviso/Segunda')
   for (const [name,entry] of [['Requisitos anotados','Requisito Segunda'],['Hipótesis por confirmar','Hipótesis Segunda'],['Evidencia propia','Evidencia Segunda'],['Brechas y plan','Plan Segunda']]) {
     await card.locator('summary').filter({hasText:name}).click()
@@ -49,6 +51,7 @@ export async function verifyCaseHandoff({db,base,alpha,beta,page,other,api,recor
   await page.reload()
   await page.locator('fieldset:not([disabled])').waitFor()
   assert.equal(await intro.inputValue(),'Borrador exclusivo del segundo caso')
+  await check(page,'a3-architecture')
   assert.equal(await question.getAttribute('aria-pressed'),'true')
   await page.goto(map + '?caso=' + old)
   await card.getByRole('link',{name:'Revisar la práctica guardada'}).click()
@@ -62,4 +65,15 @@ export async function verifyCaseHandoff({db,base,alpha,beta,page,other,api,recor
   const locked = await api(other,'GET',undefined,'/api/a3/module-context/answer-architecture?caso='+foreign)
   assert.equal(locked.status,403)
   record('case_handoff_two_owners_two_offers_source_provenance_correct_action_open_saved_answers_and_draft_reload')
+  for (const [path,name] of [
+    ['/despega/a2/dia-34','a2-mission'],
+    ['/despega/a3/job-decoder','a3-decoder'],
+    ['/despega/a3/cv-builder-studio','a3-cv'],
+  ]) {
+    await page.goto(base+path)
+    if (name === 'a2-mission') await page.locator('#a2-deliverable').waitFor({state:'attached'})
+    if (name === 'a3-decoder') await page.getByRole('heading',{name:'Lee la oferta como un mapa de evaluación'}).waitFor()
+    if (name === 'a3-cv') await page.locator('fieldset:not([disabled])').waitFor()
+    await check(page,name)
+  }
 }
