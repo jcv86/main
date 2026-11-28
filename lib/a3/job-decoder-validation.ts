@@ -147,7 +147,7 @@ export function validateJobDecoderSubmission(
   const errors = [
     ...(offerMet
       ? []
-      : ['Completa cargo, empresa y una oferta de al menos 180 caracteres.']),
+      : ['Completa cargo, empresa y el aviso o ficha de al menos 180 caracteres.']),
     ...(classificationMet
       ? []
       : ['Clasifica al menos tres requisitos obligatorios, dos deseables y una señal implícita.']),

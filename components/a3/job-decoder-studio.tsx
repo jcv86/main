@@ -284,6 +284,15 @@ export function JobDecoderStudio() {
                 <summary className="cursor-pointer font-medium">{day === 32 ? 'Día 32 · Vacante elegida' : day === 33 ? 'Día 33 · Aviso e hipótesis' : 'Día 34 · Evidencia propia y brechas'}</summary>
                 {source && <a className="text-cyan-300 underline" href={source} target="_blank" rel="noopener noreferrer">Abrir fuente registrada</a>}
                 {[summary, evidence, reflection].filter(Boolean).map((part, i) => <p key={i} className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-300">{part}</p>)}
+                {day === 33 && evidence.length >= 180 && (
+                  <Button type="button" variant="outline" className="mt-3" disabled={!ready || Boolean(draft.jobPosting.trim())}
+                    onClick={() => setDraft(current => current.jobPosting.trim() ? current : {
+                      ...current,
+                      jobPosting: 'Ficha del día 33 elaborada por mí (resumen e hipótesis; no es el aviso original).\n\n' + evidence,
+                    })}>
+                    Usar mi ficha como contexto de la oferta
+                  </Button>
+                )}
                 {day === 34 && reflection && (
                   <Button type="button" variant="outline" className="mt-3" disabled={!ready || Boolean(draft.gapPlan.trim())}
                     onClick={() => setDraft(current => current.gapPlan.trim() ? current : { ...current, gapPlan: reflection })}>
@@ -339,11 +348,11 @@ export function JobDecoderStudio() {
           </div>
 
           <TextAreaField
-            label="Texto completo de la oferta"
-            help="Incluye responsabilidades, requisitos y cualquier información de contexto. Mínimo 180 caracteres."
+            label="Aviso o ficha de la oferta"
+            help="Usa el aviso original o tu ficha del día 33. Distingue lo publicado de tus hipótesis. Incluye responsabilidades y requisitos (mínimo 180 caracteres)."
             value={draft.jobPosting}
             onChange={(value) => update('jobPosting', value)}
-            placeholder="Pega aquí la publicación completa…"
+            placeholder="Agrega el aviso o recupera tu ficha desde Tu Ruta…"
             rows={9}
           />
         </Card>
