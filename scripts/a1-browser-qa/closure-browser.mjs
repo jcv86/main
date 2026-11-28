@@ -29,6 +29,7 @@ const beta = fixture.users.find(user => user.label === 'closure-beta')
 assert.ok(alpha && beta)
 const steps = [], accessibility = [], layoutDiagnostics = [], javascriptErrors = [], phaseRequestCounts = [], blockedHosts = new Set()
 const captures = new Map(), secrets = [fixture.password, status.ANON_KEY, status.SERVICE_ROLE_KEY, status.DB_URL]
+const deliveryLayout = []
 let browser, server, serverLog, phase = 'setup', activeStep = 'setup', apiRequests = 0
 let alphaContext, betaContext
 const record = name => { steps.push({ name, status: 'PASS' }); console.log(`Closure acceptance: ${name}: PASS`) }
@@ -455,11 +456,12 @@ try {
   await startPhase('case-handoff')
   activeStep = 'case_handoff'
   const sectionPage = await alphaContext.newPage()
-  const check = (page, name) => checkSection(page,name,evidence,record)
+  const check = (page, name) => checkSection(page,name,evidence,record,deliveryLayout)
   await sectionPage.goto(base+'/despega/a4/job-matching')
   await sectionPage.getByRole('button',{name:'Mi búsqueda guardada',exact:true}).waitFor()
   await check(sectionPage,'a4-search')
   await verifyCaseHandoff({ db, base, alpha, beta, page:sectionPage, other:await betaContext.newPage(), api, record, check })
+  assert.deepEqual(deliveryLayout.filter(item=>item.documentWidth>item.viewport+1),[],'Delivery pages must fit both viewports')
 
   assert.deepEqual(javascriptErrors,[])
   assert.equal(blockedHosts.size,0,'Real tested pages must not require any remote browser resource')
@@ -475,7 +477,7 @@ try {
   await db.end()
   writeFileSync(join(evidence,'closure-results.json'),JSON.stringify({
     commit:process.env.A1_SOURCE_COMMIT,scope:'real local Auth/JWT/RLS and unmodified application pages/layout/contexts/APIs',
-    steps,accessibility,layoutDiagnostics,javascriptErrors,phaseRequestCounts,blockedExternalHosts:[...blockedHosts],
+    steps,accessibility,layoutDiagnostics,deliveryLayout,javascriptErrors,phaseRequestCounts,blockedExternalHosts:[...blockedHosts],
     viewportWidths:[390,1440],captureVersion:fixture.instrumentVersion,
     outcomeEvaluation:'not_evaluated; no generated scores, confidence or snapshots',
     fixtureMilestones:'A2 day 30 and A3 route closure were seeded, not completed by these tests',
