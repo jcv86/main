@@ -57,6 +57,9 @@ const SAMPLE_DRAFT: JobDecoderDraft = {
 interface ContextPayload {
   success?: boolean
   cvBuilder?: A3CvContext
+  ownerId?: string
+  handoff?: { day: number; summary: string; evidence: string; reflection: string }[]
+  handoffUnavailable?: boolean
   error?: string
 }
 
@@ -112,12 +115,12 @@ export function JobDecoderStudio() {
   const router = useRouter()
   const module = useMemo(() => getActiveA3Module('job-decoder'), [])
   const [draft, setDraft] = useState<JobDecoderDraft>(EMPTY_JOB_DECODER_DRAFT)
-  const [cvContext, setCvContext] = useState<A3CvContext | null>(null)
   const [contextLoading, setContextLoading] = useState(true)
+  const [context, setContext] = useState<ContextPayload | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const { clearDraft } = useA3DraftStorage({
+  const { clearDraft, ready, ownerId, error: draftError } = useA3DraftStorage({
     moduleId: 'job-decoder',
     legacyKey: JOB_DECODER_DRAFT_KEY,
     value: draft,
@@ -126,6 +129,9 @@ export function JobDecoderStudio() {
 
   useEffect(() => {
     let active = true
+    setContext(null)
+    setContextLoading(Boolean(ownerId))
+    if (!ownerId) return
     const loadContext = async () => {
       try {
         const response = await fetch('/api/a3/module-context/job-decoder', {
@@ -134,7 +140,9 @@ export function JobDecoderStudio() {
         })
         const payload = (await response.json().catch(() => ({}))) as ContextPayload
         if (!active) return
-        if (response.ok && payload.cvBuilder) setCvContext(payload.cvBuilder)
+        if (response.ok && payload.ownerId === ownerId) {
+          setContext(payload)
+        }
       } catch (contextError) {
         console.error('[v0] Job decoder context load error:', contextError)
       } finally {
@@ -146,7 +154,11 @@ export function JobDecoderStudio() {
     return () => {
       active = false
     }
-  }, [])
+  }, [ownerId])
+
+  const currentContext = context?.ownerId === ownerId ? context : null
+  const handoff = currentContext?.handoff ?? []
+  const cvContext = currentContext?.cvBuilder ?? null
 
   const validation = useMemo(
     () =>
@@ -257,6 +269,31 @@ export function JobDecoderStudio() {
               )}
             </div>
           </div>
+        </Card>
+
+        <Card className="space-y-3 border-slate-800 bg-slate-900/45 p-5">
+          <h2 className="font-semibold">Lo que ya trabajaste en Tu Ruta</h2>
+          <p className="text-sm text-slate-300">Son tus registros de A2: el día 33 distingue lo publicado de tus hipótesis; el día 34 recoge tu práctica y tus brechas. No son una verificación independiente del aviso ni de tu experiencia.</p>
+          {!contextLoading && !handoff.length && (
+            <p className="text-sm text-slate-300">{!context || context.handoffUnavailable ? 'No pudimos recuperar las referencias de Tu Ruta.' : 'No hay referencias guardadas de los días 32–34.'} Puedes continuar manualmente.</p>
+          )}
+          {handoff.map(({ day, summary, evidence, reflection }) => {
+            const source = day === 33 ? evidence.match(/https?:\/\/[^\s<>"']+/i)?.[0]?.replace(/[.,;)]+$/, '') : null
+            return (
+              <details key={day} className="rounded border border-slate-700 p-3" open={day === 33}>
+                <summary className="cursor-pointer font-medium">{day === 32 ? 'Día 32 · Vacante elegida' : day === 33 ? 'Día 33 · Aviso e hipótesis' : 'Día 34 · Evidencia propia y brechas'}</summary>
+                {source && <a className="text-cyan-300 underline" href={source} target="_blank" rel="noopener noreferrer">Abrir fuente registrada</a>}
+                {[summary, evidence, reflection].filter(Boolean).map((part, i) => <p key={i} className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-300">{part}</p>)}
+                {day === 34 && reflection && (
+                  <Button type="button" variant="outline" className="mt-3" disabled={!ready || Boolean(draft.gapPlan.trim())}
+                    onClick={() => setDraft(current => current.gapPlan.trim() ? current : { ...current, gapPlan: reflection })}>
+                    Usar mi próximo paso en Brecha y plan
+                  </Button>
+                )}
+              </details>
+            )
+          })}
+          {draftError && <p role="status" className="text-sm text-amber-300">{draftError}</p>}
         </Card>
 
         <div className="grid gap-4 md:grid-cols-3">
