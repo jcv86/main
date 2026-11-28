@@ -35,6 +35,8 @@ for (const path of [
   'app/despega/a2/layout.tsx', 'app/despega/a2/page.tsx',
   'app/despega/a2/intro/layout.tsx', 'app/despega/a2/intro/page.tsx',
   'app/despega/a3/layout.tsx', 'app/despega/a3/page.tsx',
+  'app/despega/a3/answer-architecture/page.tsx', 'app/api/a3/access-check/route.ts',
+  'app/api/a3/module-context/answer-architecture/route.ts',
   'app/despega/objetivo-laboral/page.tsx',
   'app/despega/a4/job-matching/opportunity-search-experience.tsx',
   'app/despega/a4/job-matching/search-intent-form.tsx',

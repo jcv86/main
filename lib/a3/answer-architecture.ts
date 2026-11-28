@@ -15,6 +15,7 @@ export interface AnswerArchitectureDraft {
   structureReviewed?: string
   contextReviewed?: string
   practiceHistory?: string
+  selectedQuestion?: string
 }
 
 export interface AnswerArchitectureContext {
@@ -43,6 +44,21 @@ export const EMPTY_ANSWER_ARCHITECTURE_DRAFT: AnswerArchitectureDraft = {
   structureReviewed: '',
   contextReviewed: '',
   practiceHistory: '',
+  selectedQuestion: '',
+}
+
+export function restoreAnswerDraft(value: unknown): AnswerArchitectureDraft {
+  const result = { ...EMPTY_ANSWER_ARCHITECTURE_DRAFT }
+  const source = objectValue(value)
+  for (const key of Object.keys(result) as (keyof AnswerArchitectureDraft)[]) {
+    if (typeof source[key] === 'string') result[key] = source[key] as string
+  }
+  return result
+}
+
+export function hasAnswerWork(draft: AnswerArchitectureDraft) {
+  return [draft.selfIntroduction, draft.motivation, draft.strengthEvidence, draft.challengeStar, draft.whyHire,
+    draft.timing30, draft.timing45, draft.timing60, draft.selectedQuestion, draft.practiceHistory].some(v => !!v?.trim())
 }
 
 function objectValue(value: unknown): Record<string, unknown> {

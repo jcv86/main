@@ -42,6 +42,10 @@ assert.equal(beforeArchitecture.next.href, '/despega/a2/dia-42')
 const architectureCheckpoint = flow({ ...extensionInput, highestA2DayUnlocked: 43, completedA2Days: Array.from({ length: 42 }, (_, i) => i + 1) })
 assert.equal(architectureCheckpoint.next.href, '/despega/a2/dia-43')
 assert.equal(architectureCheckpoint.next.title, 'Arquitectura de Respuestas')
+assert.equal(architectureCheckpoint.next.pendingPracticeModule, 'answer-architecture')
+const alreadyPracticed = flow({ ...extensionInput, highestA2DayUnlocked: 43, completedA2Days: Array.from({ length: 42 }, (_, i) => i + 1), completedA3Modules: [...extensionInput.completedA3Modules, 'module-5'] })
+assert.equal(alreadyPracticed.next.pendingPracticeModule, undefined)
+assert.match(alreadyPracticed.next.label, /Validar checkpoint/)
 
 const baselinePending = flow({
   profile: {
