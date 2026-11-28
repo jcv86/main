@@ -545,9 +545,13 @@ try {
     const initialGoal = 'Quiero mostrar mi experiencia en docencia.'
     const goal = 'Preparar una entrevista para un cargo docente.'
     const printed = async stage => {
+      // The authenticated page may depend on JS to navigate. Printing its
+      // already visible report must not depend on JS to open disclosures.
       await p.emulateMedia({media:'print'})
       let pdf
       try {
+        const visibility = await p.locator('[data-dtc-report] details').evaluateAll(items => items.map(el=>getComputedStyle(el,'::details-content').contentVisibility))
+        assert.deepEqual(visibility,Array(6).fill('visible'),stage+' prints all disclosures without the print handler')
         const paper = await p.evaluate(() => [document.documentElement,document.body].map(el=>[
           getComputedStyle(el).colorScheme,getComputedStyle(el).backgroundColor]))
         assert.deepEqual(paper,[['light','rgb(255, 255, 255)'],['light','rgb(255, 255, 255)']],stage+' paper')
