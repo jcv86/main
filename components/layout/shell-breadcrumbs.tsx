@@ -56,8 +56,8 @@ export function ShellBreadcrumbs() {
   })
 
   return (
-    <nav aria-label="Ruta de navegación" className="mb-5 overflow-x-auto pb-1">
-      <ol className="flex min-w-max items-center gap-1.5 text-xs font-medium text-muted-foreground">
+    <nav aria-label="Ruta de navegación" className="mb-5 min-w-0 pb-1">
+      <ol className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-muted-foreground">
         <li>
           <Link
             href="/despega"
@@ -71,8 +71,8 @@ export function ShellBreadcrumbs() {
           const current = index === crumbs.length - 1
 
           return (
-            <li key={crumb.href} className="flex items-center gap-1.5">
-              <ChevronRight className="h-3.5 w-3.5 text-border" aria-hidden="true" />
+            <li key={crumb.href} className="flex min-w-0 max-w-full items-center gap-1.5 [overflow-wrap:anywhere]">
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-border" aria-hidden="true" />
               {current ? (
                 <span aria-current="page" className="px-2 py-1.5 text-foreground">
                   {crumb.label}
