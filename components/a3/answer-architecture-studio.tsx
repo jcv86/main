@@ -316,7 +316,7 @@ export function AnswerArchitectureStudio({ caseId }: { caseId: string }) {
                     <h2 id="questions-from-decoder" className="text-base font-semibold leading-snug text-white">Preguntas del Decodificador · {context.likelyQuestions.length}</h2>
                     {context.likelyQuestions.length ? (
                       <>
-                        <p className="text-sm text-white/70">Elige una pregunta para enfocar la revisión de tu historia STAR. Tu borrador no cambiará.</p>
+                        <p className="text-sm text-white/70">Elige una pregunta para revisar tu historia STAR. Conservamos el texto de tus respuestas.</p>
                         <ol className="space-y-2">
                           {context.likelyQuestions.map((question, index) => (
                             <li key={index}>

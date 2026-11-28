@@ -57,8 +57,9 @@ export async function listApplicationCases(db: Db, owner: string, page = 0) {
 export async function findApplicationCase(db: Db, owner: string, id: string) {
   if (!isApplicationCaseId(id)) return null
   const legacy = id.startsWith('legacy:')
-  const row = unwrap(await (legacy ? completions(db,owner,decoders) : history(db,owner,decoders))
-    .eq('id', legacy ? id.split(':')[1] : id).maybeSingle())
+  const row = legacy
+    ? unwrap(await completions(db,owner,decoders).eq('id',id.split(':')[1]).maybeSingle())
+    : unwrap(await history(db,owner,decoders).eq('id',id).maybeSingle())
   const item = row && toCase(row,legacy)
   return item?.id === id ? item : null
 }

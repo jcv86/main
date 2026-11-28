@@ -1,7 +1,7 @@
 /** Read-only navigation model. It never grants access or writes completion flags. */
 import { inferA2Horizon } from '../a2/server-progress'
 import { resolveA2PracticePath, type A2PracticePath } from '../a2/practice-path'
-import { A3_MODULES, normalizeA3ModuleId } from '../a3/module-catalog'
+import { A3_MODULES, normalizeA3ModuleId, type A3ModuleId } from '../a3/module-catalog'
 
 export const FLOW_VERSION = 'a1-a4-continuity.v1'
 export interface OnboardingFlags {
@@ -36,7 +36,7 @@ export function canonicalOnboardingPath(profile: OnboardingFlags): OnboardingPat
 }
 
 export type FlowStage = 'A1' | 'A2' | 'A3' | 'A4'
-export interface FlowAction { href: string; label: string; title: string; description: string }
+export interface FlowAction { href: string; label: string; title: string; description: string; pendingPracticeModule?: A3ModuleId }
 export interface FlowInput {
   profile: OnboardingFlags
   access: { a1: boolean; a2: boolean; a3: boolean; a4: boolean }
@@ -118,6 +118,7 @@ export function buildJourneyFlow(input: FlowInput) {
     const alreadyTrained = resumeCheckpoint && modules.some(id => normalizeA3ModuleId(id) === resumeCheckpoint.id)
     next = {
       href: `/despega/a2/dia-${resumeDay}`,
+      ...(resumeCheckpoint && input.access.a3 && !alreadyTrained ? { pendingPracticeModule: resumeCheckpoint.id } : {}),
       label: alreadyTrained ? `Validar checkpoint · Día ${resumeDay}` : `Continuar día ${resumeDay}`,
       title: resumeCheckpoint ? resumeCheckpoint.title : 'Retoma tu siguiente misión',
       description: alreadyTrained

@@ -57,7 +57,8 @@ export function restoreAnswerDraft(value: unknown): AnswerArchitectureDraft {
 }
 
 export function hasAnswerWork(draft: AnswerArchitectureDraft) {
-  return Object.values(draft).some(v => typeof v === 'string' && !!v.trim())
+  return [draft.selfIntroduction, draft.motivation, draft.strengthEvidence, draft.challengeStar, draft.whyHire,
+    draft.timing30, draft.timing45, draft.timing60, draft.selectedQuestion, draft.practiceHistory].some(v => !!v?.trim())
 }
 
 function objectValue(value: unknown): Record<string, unknown> {

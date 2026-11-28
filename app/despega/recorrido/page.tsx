@@ -9,7 +9,6 @@ import { createClient } from '@/lib/supabase/server'
 import { splitDecoderLines } from '@/lib/a3/job-decoder'
 import { findApplicationCase, listApplicationCases, readCaseAnswers, type ApplicationCase } from '@/lib/a3/application-cases'
 import { checkA3ModuleAccess } from '@/lib/a3-access-control'
-import { getActiveA3Module } from '@/lib/a3/active-module'
 
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: 'Mi recorrido A1–A4 | DespegaTuCarrera', robots: { index: false, follow: false } }
@@ -40,8 +39,7 @@ export default async function RecorridoPage({ searchParams }: { searchParams: Pr
   }
   const decoder = selected?.analysis ?? {}, answer = saved ?? {}
   const practiceHref = selected ? '/despega/a3/answer-architecture?caso=' + encodeURIComponent(selected.id) : ''
-  const checkpoint = getActiveA3Module('answer-architecture')?.checkpointDay
-  const practiceNext = canPractice && !saved && flow.practicePath !== 'persona' && flow.next.href === '/despega/a2/dia-' + checkpoint
+  const practiceNext = canPractice && !saved && flow.next.pendingPracticeModule === 'answer-architecture'
   const read = (value: unknown) => typeof value === 'string' ? value.trim().slice(0, 4000) : ''
   const title = read(decoder.jobTitle)
   const company = read(decoder.company)
