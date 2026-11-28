@@ -191,9 +191,9 @@ export default function BienvenidaPage() {
                     </div>
                   )}
                   
-                  <Link href="/despega/conocer" className="block mt-6">
+                  <Link href="/despega" className="block mt-6">
                     <Button className="w-full text-white font-bold text-lg py-6 rounded-[20px]" style={{ backgroundColor: 'rgba(80, 160, 170, 0.6)' }}>
-                      Comenzar Diagnóstico <ArrowRight className="ml-2 w-5 h-5" />
+                      Continuar mi recorrido <ArrowRight className="ml-2 w-5 h-5" />
                     </Button>
                   </Link>
                 </div>
@@ -318,7 +318,7 @@ export default function BienvenidaPage() {
                     </div>
                   )}
                   
-                  <Link href="/despega/plan" className="block mt-6">
+                  <Link href="/despega/a2" className="block mt-6">
                     <Button className="w-full text-white font-bold text-lg py-6 rounded-[20px]" style={{ backgroundColor: 'rgba(90, 90, 150, 0.8)' }}>
                       Ver Tu Plan <ArrowRight className="ml-2 w-5 h-5" />
                     </Button>

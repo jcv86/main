@@ -251,8 +251,8 @@ export function QueSignificaParaTi() {
 
       {/* CTA to deep dive */}
       <Button className="w-full" asChild>
-        <a href="/despega/a4/interpretacion-completa">
-          Ver Interpretación Completa y Recomendaciones
+        <a href="/despega/a4/contexto">
+          Abrir el coach de contexto
         </a>
       </Button>
     </div>
