@@ -1,6 +1,7 @@
 /** Read-only navigation model. It never grants access or writes completion flags. */
 import { inferA2Horizon } from '../a2/server-progress'
 import { resolveA2PracticePath, type A2PracticePath } from '../a2/practice-path'
+import { A3_MODULES, normalizeA3ModuleId } from '../a3/module-catalog'
 
 export const FLOW_VERSION = 'a1-a4-continuity.v1'
 export interface OnboardingFlags {
@@ -91,6 +92,7 @@ export function buildJourneyFlow(input: FlowInput) {
   const cycleComplete = cycleCompletedDays === activeHorizon
   const resumeDay = Array.from({length:unlocked},(_,i)=>i+1).find(day=>!completed.has(day)) ?? unlocked
   const checkpointPending = !personalPractice && input.access.a3 && unlocked>=7 && !modules.includes(checkpoint)
+  const resumeCheckpoint = A3_MODULES.find(module => module.checkpointDay === resumeDay)
   const radarJourneyAvailable = onboardingComplete && input.access.a4 && input.a3RouteClosed && input.a4AccessSource !== 'qa_entitlement'
   const a4QaAccess = input.access.a4 && input.a4AccessSource === 'qa_entitlement'
   const radarAvailable = radarJourneyAvailable || a4QaAccess
@@ -112,6 +114,18 @@ export function buildJourneyFlow(input: FlowInput) {
     next={href:'/despega/a4',label:'Abrir Radar Estratégico',title:'Conecta tu avance con decisiones',description:'El cierre de A3 está registrado. Revisa señales, decisiones y sus resultados.'}
   } else if (checkpointPending) {
     next={href:'/despega/a3/career-mirror',label:'Realizar el checkpoint del Día 7',title:'Tu Ruta y Entrenamiento se conectan aquí',description:'Completa Career Mirror y vuelve a Tu Ruta. Entrenamiento no exige terminar primero los 30 días.'}
+  } else if (!input.a3RouteClosed && resumeDay > 30 && !completed.has(resumeDay)) {
+    const alreadyTrained = resumeCheckpoint && modules.some(id => normalizeA3ModuleId(id) === resumeCheckpoint.id)
+    next = {
+      href: `/despega/a2/dia-${resumeDay}`,
+      label: alreadyTrained ? `Validar checkpoint · Día ${resumeDay}` : `Continuar día ${resumeDay}`,
+      title: resumeCheckpoint ? resumeCheckpoint.title : 'Retoma tu siguiente misión',
+      description: alreadyTrained
+        ? 'La práctica ya está guardada. Valida el checkpoint desde Tu Ruta para seguir sin repetirla.'
+        : resumeCheckpoint
+          ? 'Abre el checkpoint desde Tu Ruta para revisar los requisitos y continuar en Entrenamiento.'
+          : 'Continúa desde el primer día pendiente de la extensión. Tu evidencia y tu práctica quedan guardadas.',
+    }
   } else if (input.access.a3 && (input.currentModule==='A3' || modules.length>0 || initialDays===30)) {
     next={href:'/despega/a3',label:'Continuar Entrenamiento',title:'Contrasta tu avance con práctica',description:input.a3RouteClosed?'Tu cierre está registrado; revisa la sincronización del acceso antes de abrir A4.':'Retoma el siguiente módulo habilitado. El número de sesiones no reemplaza el cierre de la ruta.'}
   } else if (cycleComplete) {
