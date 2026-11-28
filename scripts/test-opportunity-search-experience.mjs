@@ -14,6 +14,17 @@ import { OPPORTUNITY_SOURCE_LABELS } from '../lib/opportunities/types.ts'
 
 const cases = []
 const test = (name, run) => cases.push({ name, run })
+
+test('risk area excludes occupational safety without losing credit or collections', () => {
+  const match = matching.createOpportunityEvaluator({ functionalAreas: ['Riesgo, Crédito y Cobranza'] })
+  for (const title of ['Prevencionista de Riesgos Senior', 'Ingeniera en Prevención de Riesgo', 'HSE Risk Specialist']) {
+    assert.equal(match({ title }), null, title)
+    assert.equal(taxonomy.categorizeOpportunity(title).key, 'engineering', title)
+  }
+  for (const title of ['Analista de Riesgo Crediticio', 'Ops Engineer AFP - Cobranza - Proyecto AFP']) {
+    assert.ok(match({ title }), title)
+  }
+})
 const ROOT = new URL('../', import.meta.url)
 const BASE = { targetRoles: [], breadth: 'related', locations: ['Metropolitana'], workModes: [] }
 const ROWS = Array.from({ length: 43 }, (_, index) => ({

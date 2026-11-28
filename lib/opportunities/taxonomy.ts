@@ -50,11 +50,17 @@ export function opportunityFunctionalCategories(title: string): OpportunityCateg
   if (selectedArea) return [selectedArea]
   const words = (value: string) => ' ' + normalizeOpportunityText(value).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim() + ' '
   const normalized = words(title)
+  const occupationalSafety = [
+    'prevencionista', 'prevencion de riesgo', 'prevencion de riesgos',
+    'seguridad laboral', 'salud ocupacional', 'occupational safety', 'hse', 'ssoma',
+  ].some(term => normalized.includes(words(term)))
+  const ambiguousRiskTerms = ['riesgo', 'riesgos', 'risk']
   const found = OPPORTUNITY_CATEGORIES.filter(category => category.terms.some(term => {
     // Occupation phrases, including acronyms, must have complete token boundaries.
     // "UX" in auxiliar and "sales" in Salesforce are not occupational evidence.
-    return normalized.includes(words(term))
-  }))
+    return !(occupationalSafety && category.key === 'risk' && ambiguousRiskTerms.includes(term))
+      && normalized.includes(words(term))
+  }) || (occupationalSafety && category.key === 'engineering'))
   return found.length ? found : [OTHER_OPPORTUNITY_CATEGORY]
 }
 
