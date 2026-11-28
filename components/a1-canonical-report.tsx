@@ -90,7 +90,7 @@ export function A1CanonicalReport({ report, routeReady = false }: A1CanonicalRep
         <div className="flex flex-wrap gap-3 print:hidden" data-report-actions><Button asChild variant="outline"><Link href="/despega/reporte-integral">Ver reporte integral<ArrowRight aria-hidden="true" className="ml-2 h-4 w-4" /></Link></Button></div>
         {report.reviewable && <div className="print:hidden" data-report-actions>{routeReady
           ? <PhaseTransitionHandler currentPhase="a1" isComplete nextPhaseLabel="Continuar a la introducción de Tu Ruta" nextPhaseUrl="/despega/a2/intro" />
-          : <Button asChild><Link href="/despega/conozcamonos-2">Continuar con Conozcámonos 2</Link></Button>}</div>}
+          : <Button asChild className="h-auto min-h-11 max-w-full whitespace-normal bg-[#1d4ed8] text-center text-white hover:bg-[#1e40af] focus-visible:ring-cyan-300"><Link href="/despega/conozcamonos-2">Continuar con Conozcámonos 2</Link></Button>}</div>}
       </div>
     </article>
   )
