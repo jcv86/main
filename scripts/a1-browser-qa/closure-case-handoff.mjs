@@ -9,7 +9,17 @@ export async function verifyCaseHandoff({db,base,alpha,beta,page,other,api,recor
     mustHaveRequirements:'Requisito ' + company,hiddenSignals:'Hipótesis ' + company,strongMatches:'Evidencia ' + company,
     gapPlan:'Plan ' + company,likelyQuestions:'¿Qué practicarías para ' + company + '?'})
   const insert = async (id,owner,module,data,date) => db.query('insert into public.a3_session_attempts(id,user_id,module_id,deliverable,status,session_completed_at) values ($1,$2,$3,$4,\'completed\',$5)',[id,owner,module,data,date])
-  await page.goto(map)
+  for (const width of [390,1440]) {
+    await page.setViewportSize({width,height:width === 390 ? 844 : 1000})
+    await page.goto(base + '/despega/a4-documents')
+    await page.getByRole('heading', {level:1, name:/^(Mis documentos|Documentos)$/}).waitFor()
+    if (width === 390) await page.getByRole('button',{name:'Abrir navegación',exact:true}).click()
+    const nav = page.getByRole('navigation',{name:'Navegación principal',exact:true})
+    assert.equal(await nav.getByRole('link',{name:'Documentos',exact:true}).getAttribute('aria-current'),'page')
+    await nav.getByRole('link',{name:'Mi recorrido',exact:true}).click()
+    await page.waitForURL(map)
+  }
+  record('documents_to_journey_from_desktop_and_mobile_navigation')
   await page.getByText(/Todavía no tienes una oferta analizada/).waitFor()
   await insert(old,alpha.id,'module-4',offer('Primera'),'2025-01-01')
   await insert(current,alpha.id,'job-decoder',offer('Segunda'),'2025-02-01')

@@ -176,7 +176,7 @@ function harness(options = {}) {
     },
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
     'next/server': { NextResponse },
-    'next/navigation': { redirect, usePathname: () => '/despega/a4', useRouter: () => ({ replace: () => assert.fail('Unexpected navigation event') }) },
+    'next/navigation': { redirect, usePathname: () => options.pathname ?? '/despega/a4', useRouter: () => ({ replace: () => assert.fail('Unexpected navigation event') }) },
     'next/link': { __esModule: true, default: 'a' },
     'lucide-react': icons,
     'swr': { __esModule: true, default: () => ({ data: null, isLoading: false }) },
@@ -713,6 +713,30 @@ test('initial entry preserves the true pending onboarding path after a grant', a
   const h = harness()
   await expectRedirect(() => h.load('app/despega/page.tsx').default(), '/despega/conozcamonos-1')
   assertNoAccessWrites(h)
+})
+
+test('each shared section highlights its own link and A1 resumes the canonical step', async () => {
+  const cases = [
+    ['/despega/dashboard', '/despega'],
+    ['/despega/recorrido', '/despega/recorrido'],
+    ['/despega/gamificacion', '/despega/gamificacion'],
+    ['/despega/career-identity', '/despega/career-identity'],
+    ['/despega/a4-documents', '/despega/a4-documents'],
+    ['/despega/settings', '/despega/settings'],
+    ['/despega/a4/job-matching', '/despega/a4'],
+    ['/despega/a1-outcome-baseline', '/despega/conozcamonos-1'],
+  ]
+  for (const [pathname, expected] of cases) {
+    const h = harness({ pathname })
+    const flow = await h.load('lib/journey/flow-service.ts').readJourneyFlow(await journey(h), h.db)
+    const tree = h.load('components/layout/app-shell.tsx').AppShell({ flow, children: 'Contenido' })
+    const all = nodes(tree)
+    const nav = all.find(n => n?.type === 'nav' && n.props['aria-label'] === 'Navegación principal')
+    assert.ok(nav, pathname)
+    const current = nodes(nav).filter(n => n?.props?.['aria-current'] === 'page')
+    assert.deepEqual(current.map(n => n.props.href), [expected], pathname)
+    assert.ok(nodes(nav).some(n => n?.type === 'a' && n.props.href === '/despega/recorrido'))
+  }
 })
 
 test('protected page middleware still requires session and pilot admission independent of A4 QA', async () => {

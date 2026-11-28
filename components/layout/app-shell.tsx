@@ -66,11 +66,24 @@ const fetcher = async (url: string) => {
   return response.json()
 }
 
+// Classify by the section directly under /despega, never by a word in a
+// nested route (e.g. A4 interview prep is still A4).
+const homeRoute = (path: string) => path === '/despega' || path === '/despega/dashboard'
+const journeyStageForPath = (path: string): FlowStage | undefined => {
+  const section = path.split('/')[2] ?? ''
+  if (section === 'a4-documents') return undefined
+  if (section === 'conozcamonos-1' || /^a1(?:-|$)/.test(section)) return 'A1'
+  if (section === 'conozcamonos-2' || /^a2(?:-|$)/.test(section)) return 'A2'
+  if (/^(?:a3|interview)(?:-|$)/.test(section)) return 'A3'
+  if (/^a4(?:-|$)/.test(section)) return 'A4'
+}
+
 const navigation: NavGroup[] = [
   {
     label: 'Tu espacio',
     items: [
-      { label: 'Inicio', href: '/despega', icon: Home, match: (pathname) => pathname === '/despega' },
+      { label: 'Inicio', href: '/despega', icon: Home, match: homeRoute },
+      { label: 'Mi recorrido', href: '/despega/recorrido', icon: Compass },
       { label: 'Mi evolución', href: '/despega/gamificacion', icon: BarChart3 },
     ],
   },
@@ -82,29 +95,28 @@ const navigation: NavGroup[] = [
         href: '/despega/a1-cerebral-intro',
         icon: Brain,
         stageId: 'A1',
-        match: (pathname) =>
-          pathname.includes('conozcamonos-1') || pathname.includes('a1-cerebral') || pathname.includes('a1-report'),
+        match: (pathname) => journeyStageForPath(pathname) === 'A1',
       },
       {
         label: 'A2 · Tu Ruta',
         href: '/despega/a2',
         icon: Compass,
         stageId: 'A2',
-        match: (pathname) => pathname.includes('conozcamonos-2') || pathname.includes('/a2'),
+        match: (pathname) => journeyStageForPath(pathname) === 'A2',
       },
       {
         label: 'A3 · Entrenamiento',
         href: '/despega/a3',
         icon: Target,
         stageId: 'A3',
-        match: (pathname) => pathname.includes('/a3') || pathname.includes('interview'),
+        match: (pathname) => journeyStageForPath(pathname) === 'A3',
       },
       {
         label: 'A4 · Radar Estratégico',
         href: '/despega/a4',
         icon: Radar,
         stageId: 'A4',
-        match: (pathname) => pathname.includes('/a4'),
+        match: (pathname) => journeyStageForPath(pathname) === 'A4',
       },
     ],
   },
@@ -120,7 +132,7 @@ const navigation: NavGroup[] = [
 
 const routeContexts: Array<{ match: (pathname: string) => boolean; context: RouteContext }> = [
   {
-    match: (pathname) => pathname === '/despega',
+    match: homeRoute,
     context: {
       eyebrow: 'Inicio',
       title: 'Tu centro de evolución profesional',
@@ -128,8 +140,15 @@ const routeContexts: Array<{ match: (pathname: string) => boolean; context: Rout
     },
   },
   {
-    match: (pathname) =>
-      pathname.includes('conozcamonos-1') || pathname.includes('a1-cerebral') || pathname.includes('a1-report'),
+    match: (pathname) => pathname === '/despega/recorrido',
+    context: { eyebrow: 'Mi recorrido', title: 'Retoma tu trabajo', description: 'Revisa lo que has preparado y elige tu siguiente paso.' },
+  },
+  {
+    match: (pathname) => pathname === '/despega/a4-documents',
+    context: { eyebrow: 'Documentos', title: 'Revisa tus documentos y actividades', description: 'Consulta los registros asociados a tu cuenta.' },
+  },
+  {
+    match: (pathname) => journeyStageForPath(pathname) === 'A1',
     context: {
       eyebrow: 'A1 · Despega Cerebral',
       title: 'Comprende cómo piensas y trabajas',
@@ -137,7 +156,7 @@ const routeContexts: Array<{ match: (pathname: string) => boolean; context: Rout
     },
   },
   {
-    match: (pathname) => pathname.includes('conozcamonos-2') || pathname.includes('/a2'),
+    match: (pathname) => journeyStageForPath(pathname) === 'A2',
     context: {
       eyebrow: 'A2 · Tu Ruta',
       title: 'Construye una ruta con dirección',
@@ -145,7 +164,7 @@ const routeContexts: Array<{ match: (pathname: string) => boolean; context: Rout
     },
   },
   {
-    match: (pathname) => pathname.includes('/a3') || pathname.includes('interview'),
+    match: (pathname) => journeyStageForPath(pathname) === 'A3',
     context: {
       eyebrow: 'A3 · Entrenamiento',
       title: 'Practica antes del momento decisivo',
@@ -153,7 +172,7 @@ const routeContexts: Array<{ match: (pathname: string) => boolean; context: Rout
     },
   },
   {
-    match: (pathname) => pathname.includes('/a4'),
+    match: (pathname) => journeyStageForPath(pathname) === 'A4',
     context: {
       eyebrow: 'A4 · Radar Estratégico',
       title: 'Observa el mercado con contexto',
@@ -275,7 +294,7 @@ function ShellNavigation({ pathname, flow, onNavigate }: { pathname: string; flo
               ) : (
                 <Link
                   key={item.href}
-                  href={item.href}
+                  href={stage?.href ?? item.href}
                   onClick={onNavigate}
                   aria-current={active ? 'page' : undefined}
                   className={itemClassName}
