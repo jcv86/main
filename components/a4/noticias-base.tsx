@@ -161,8 +161,8 @@ export function NoticiasBase({
           variant="outline"
           className="w-full mt-6"
         >
-          <Link href="/despega/a4/noticias">
-            Ver todas las noticias
+          <Link href="/despega/a4">
+            Revisar las señales de mi Radar
             <ArrowRight className="w-4 h-4 ml-2" />
           </Link>
         </Button>

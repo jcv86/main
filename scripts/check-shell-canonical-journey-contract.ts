@@ -153,6 +153,12 @@ const personalNeedsOnboarding = flow({ profile: { camino_foco: 'persona' }, acce
 assert.equal(personalNeedsOnboarding.next.href, '/despega/conozcamonos-1', 'A personal goal never bypasses onboarding.')
 
 const shell = source('components/layout/app-shell.tsx')
+assert.match(source('app/despega/a4-base/page.tsx'), /redirect\('\/despega\/a4'\)/)
+const oldMission = source('app/despega/a2/mision-90-dias/page.tsx')
+assert.ok(oldMission.includes('router.push("/despega/a2")') && !oldMission.includes('/rest/assign-trainings'))
+const welcome = source('app/despega/bienvenida/page.tsx')
+assert.ok(welcome.includes('href="/despega"') && welcome.includes('href="/despega/a2"'))
+assert.doesNotMatch(welcome, /href="\/despega\/(?:conocer|plan)"/)
 const layout = source('app/despega/layout.tsx')
 const service = source('lib/journey/service.ts')
 const flowService = source('lib/journey/flow-service.ts')
