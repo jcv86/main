@@ -3,6 +3,7 @@
   "version": "5.0.0",
   "private": true,
   "scripts": {
+    "test:pwa": "node --import tsx scripts/check-pwa.mjs",
     "build": "npm run check:report-quality && next build && node scripts/check-production-route-connections.cjs",
     "dev": "next dev",
     "lint": "next lint",

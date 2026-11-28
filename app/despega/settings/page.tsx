@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import useSWR from 'swr'
 import { AlertCircle, Bell, CheckCircle2, Clock, Eye, Moon, Save, Sun } from 'lucide-react'
 
@@ -125,6 +126,7 @@ export default function SettingsPage() {
       <header className="mb-8 border-l-4 border-l-purple pl-4 sm:pl-6">
         <h1 className="mb-2 text-3xl font-bold text-white sm:text-4xl">Preferencias de perfil</h1>
         <p className="text-lg text-white/70">Personaliza tu experiencia en Despega Tu Carrera</p>
+        <Link href="/instalar" className="mt-2 inline-flex min-h-11 items-center underline">Instalar DTC en este dispositivo</Link>
         <div className="mt-4 h-1 rounded bg-gradient-to-r from-blue via-orange to-purple" />
       </header>
 
