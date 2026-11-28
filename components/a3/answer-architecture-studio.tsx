@@ -334,7 +334,7 @@ export function AnswerArchitectureStudio() {
 
         {!draftReady && <div className="space-y-3"><p role="status" className="text-sm text-slate-300">{draftError || 'Recuperando tus respuestas en este dispositivo…'}</p>{draftError && <Button variant="outline" onClick={retryDraft}>Volver a intentar</Button>}</div>}
         {draftReady && draftError && <p role="status" className="text-sm text-amber-200">{draftError}</p>}
-        <fieldset disabled={submitting || !draftReady} className="grid min-w-0 gap-5 supports-[container-type:inline-size]:[@container(min-width:60rem)]:grid-cols-[minmax(0,1fr)_18rem]">
+        <fieldset disabled={submitting || !draftReady} className="grid min-w-0 gap-5">
           <legend className="sr-only">Editor de respuestas</legend>
           <div className="min-w-0 space-y-5">
             <Card id="mensaje-profesional" className="scroll-mt-24 rounded-xl border-white/10 bg-white/[0.03] p-4 sm:p-6">
@@ -345,7 +345,7 @@ export function AnswerArchitectureStudio() {
                   <p className="text-sm text-white/50">Abre con identidad, foco y motivación específica.</p>
                 </div>
               </div>
-              <div className="space-y-6">
+              <div className="grid min-w-0 gap-5 [@container(min-width:50rem)]:grid-cols-2">
                 <TextAreaField
                   label="Autopresentación"
                   description="Quién eres profesionalmente, qué haces bien y qué buscas en esta oportunidad."
@@ -371,7 +371,7 @@ export function AnswerArchitectureStudio() {
                   <p className="text-sm text-white/50">Respalda fortalezas y desafíos con hechos observables.</p>
                 </div>
               </div>
-              <div className="space-y-6">
+              <div className="grid min-w-0 gap-5 [@container(min-width:50rem)]:grid-cols-2">
                 <TextAreaField
                   label="Fortaleza con evidencia"
                   description="Nombra una fortaleza relevante, muestra dónde la aplicaste y qué resultado produjo."
@@ -379,7 +379,7 @@ export function AnswerArchitectureStudio() {
                   onChange={(value) => update('strengthEvidence', value)}
                   placeholder="Mi principal fortaleza es... Por ejemplo... El resultado fue..."
                 />
-                <div id="practica-star" className="scroll-mt-24 space-y-2">
+                <div id="practica-star" className="scroll-mt-24 space-y-2 [@container(min-width:50rem)]:row-span-2">
                 {practiceQuestion && <p className="rounded-lg bg-cyan-400/10 p-3 text-sm text-cyan-100"><strong>Pregunta de práctica:</strong> {practiceQuestion}</p>}
                 <TextAreaField
                   label="Historia de desafío STAR"
@@ -445,7 +445,7 @@ export function AnswerArchitectureStudio() {
                 </div>
               )}
 
-              <div className="space-y-6">
+              <div className="grid min-w-0 gap-5 [@container(min-width:60rem)]:grid-cols-3">
                 <TextAreaField
                   label="Versión de 30 segundos"
                   description="Titular profesional, fortaleza y objetivo. Debe ser la versión más breve."
@@ -472,7 +472,7 @@ export function AnswerArchitectureStudio() {
             </Card>
           </div>
 
-          <div className="min-w-0 space-y-4 self-start">
+          <div className="min-w-0 space-y-4">
             <Card className="rounded-[2px] border-white/10 bg-white/[0.04] p-5">
               <div className="flex items-center justify-between">
                 <div>
@@ -527,7 +527,12 @@ export function AnswerArchitectureStudio() {
                 ['structureReviewed', 'Revisé contexto, acción propia y resultado conocido en mi relato.'],
                 ['contextReviewed', 'Revisé que mis ejemplos respondan la pregunta sin atribuir requisitos nuevos.'],
                 ['factsConfirmed', 'Confirmo que son mis hechos. No añadí experiencia, cifras ni competencias; lo desconocido queda pendiente.'],
-              ] as const).map(([key, label]) => <label key={key} className="flex items-start gap-3 text-sm text-white/70"><input type="checkbox" className="mt-1 h-4 w-4" checked={draft[key] === 'true'} onChange={(event) => update(key, String(event.target.checked))} /><span>{label}</span></label>)}
+              ] as const).map(([key, label]) => (
+                <label key={key} className="grid min-h-11 min-w-0 cursor-pointer grid-cols-[1.125rem_minmax(0,1fr)] items-start gap-3 rounded-lg border border-white/10 px-3 py-2.5 text-sm font-normal normal-case leading-relaxed tracking-normal text-white/85 hover:border-cyan-400/40">
+                  <input type="checkbox" className="mt-0.5 h-[1.125rem] w-[1.125rem] !min-h-0 !min-w-0 accent-cyan-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300" checked={draft[key] === 'true'} onChange={(event) => update(key, String(event.target.checked))} />
+                  <span className="min-w-0 break-words">{label}</span>
+                </label>
+              ))}
               <p className="text-xs text-white/45">Es una confirmación propia. No certifica la veracidad ni la calidad de una respuesta.</p>
             </Card>
 
