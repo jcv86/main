@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { useAuthRedirect } from '@/hooks/use-auth-redirect'
 import { Button } from '@/components/ui/button'
@@ -86,172 +86,69 @@ interface Stats {
 }
 
 export default function A4DocumentsPage() {
-  const router = useRouter()
   const { user, loading: authLoading } = useAuthRedirect()
+  if (authLoading || !user) return <p role="status" className="p-6">Verificando tu sesión…</p>
+  return <OwnerDocuments key={user.id} ownerId={user.id} />
+}
+
+function OwnerDocuments({ ownerId }: { ownerId: string }) {
   
-  const [testResults, setTestResults] = useState<DTCTestResult[]>([])
-  const [artifacts, setArtifacts] = useState<DTCActivityArtifact[]>([])
-  const [milestones, setMilestones] = useState<DTCProgressMilestone[]>([])
+  const [allTests, setTestResults] = useState<DTCTestResult[]>([])
+  const [allArtifacts, setArtifacts] = useState<DTCActivityArtifact[]>([])
+  const [allMilestones, setMilestones] = useState<DTCProgressMilestone[]>([])
   const [stats, setStats] = useState<Stats | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState('timeline')
   const [searchQuery, setSearchQuery] = useState('')
   const [filterType, setFilterType] = useState<string | null>(null)
+  const canFilterType = activeTab === 'timeline' || activeTab === 'artifacts'
+  const kind = canFilterType ? filterType : null
+  const fold = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const query = fold(searchQuery.trim())
+  const matches = (...fields: (string | undefined)[]) => !query || fields.some(field => field && fold(field).includes(query))
+  const testResults = kind ? [] : allTests.filter(t => matches(t.test_name, t.test_type, t.interpretation, ...(t.tags || [])))
+  const artifacts = allArtifacts.filter(a => (!kind || a.artifact_type === kind) && matches(a.title, a.description, a.artifact_type, ...(a.tags || [])))
+  const milestones = kind ? [] : allMilestones.filter(m => matches(m.title, m.description, m.phase, m.milestone_type))
+  const shown = activeTab === 'tests' ? testResults.length : activeTab === 'artifacts' ? artifacts.length :
+    activeTab === 'progress' ? milestones.length : testResults.length + artifacts.length + milestones.length
 
   // Fetch all documents data
   const fetchDocuments = useCallback(async () => {
-    if (authLoading || !user) return
-
     try {
       setLoading(true)
       setError(null)
       
       const supabase = createClient()
       
-      console.log('[v0] Starting fetch for user:', user.id)
-
-      // Check if this is a demo user - return mock data
-      if (user.id?.startsWith('demo-')) {
-        console.log('[v0] Demo user detected, returning mock data')
-        
-        // Mock test results data
-        const mockTests = [
-          {
-            id: '1',
-            user_id: user.id,
-            test_name: 'DISC Assessment',
-            test_type: 'Personality',
-            score: 85,
-            interpretation: 'Alto patrón de comunicación directa con orientación a resultados',
-            tags: ['Liderazgo', 'Decisión', 'Comunicación'],
-            completed_at: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString(),
-            results: { profile: 'D' }
-          },
-          {
-            id: '2',
-            user_id: user.id,
-            test_name: 'StrengthsFinder',
-            test_type: 'Fortalezas',
-            score: 90,
-            interpretation: 'Fortalezas estratégicas en pensamiento estratégico y ejecución',
-            tags: ['Estrategia', 'Ejecución', 'Liderazgo'],
-            completed_at: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
-            results: { top_themes: ['Ideation', 'Execution'] }
-          }
-        ]
-
-        // Mock artifacts data
-        const mockArtifacts = [
-          {
-            id: 'a1',
-            user_id: user.id,
-            type: 'artifact',
-            title: 'Prep. Entrevista - Technical Data',
-            description: 'Preparación para entrevistas técnicas de data engineering',
-            artifact_type: 'interview_prep',
-            activity_type: 'Entrenamiento',
-            tags: ['Data Engineering', 'Entrevistas', 'Técnico'],
-            coach_feedback: 'Excelente preparación técnica',
-            ai_summary: 'Análisis profundo de preguntas técnicas comunes en entrevistas de data engineering',
-            completed_at: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-            content: {}
-          },
-          {
-            id: 'a2',
-            user_id: user.id,
-            type: 'artifact',
-            title: 'Señales del Mercado - Demanda AI Engineers',
-            description: 'Análisis de tendencias del mercado laboral',
-            artifact_type: 'market_analysis',
-            activity_type: 'Exploración',
-            tags: ['AI', 'Mercado', 'Tendencias'],
-            coach_feedback: 'Insights muy relevantes del mercado',
-            ai_summary: 'Análisis de la alta demanda de profesionales en AI con salarios competitivos',
-            completed_at: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString(),
-            content: {}
-          }
-        ]
-
-        // Mock milestones data
-        const mockMilestones = [
-          {
-            id: 'm1',
-            user_id: user.id,
-            type: 'milestone',
-            phase: 'A3',
-            milestone_type: 'phase_completion',
-            title: 'Fase A3 Completada',
-            description: 'Has completado todos los módulos de la Fase 3',
-            xp_earned: 500,
-            points_earned: 100,
-            badges_earned: ['Phase Master', 'Consistent Learner'],
-            streak_count: 15,
-            achieved_at: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString()
-          },
-          {
-            id: 'm2',
-            user_id: user.id,
-            type: 'milestone',
-            phase: 'A4',
-            milestone_type: 'milestone',
-            title: 'Primer Documento de A4 Completado',
-            description: 'Has completado tu primer artefacto en la fase de ejecución',
-            xp_earned: 250,
-            points_earned: 50,
-            badges_earned: ['Executor'],
-            streak_count: 5,
-            achieved_at: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString()
-          }
-        ]
-
-        setTestResults(mockTests)
-        setArtifacts(mockArtifacts)
-        setMilestones(mockMilestones)
-        setStats({
-          totalTests: mockTests.length,
-          totalArtifacts: mockArtifacts.length,
-          totalMilestones: mockMilestones.length,
-          totalXP: 750,
-          totalPoints: 150
-        })
-        setLoading(false)
-        return
-      }
 
       // Fetch test results
-      console.log('[v0] Fetching test results...')
       const { data: testsData, error: testsError } = await supabase
         .from('dtc_test_results')
         .select('*')
-        .eq('user_id', user.id)
+        .eq('user_id', ownerId)
         .order('completed_at', { ascending: false })
 
-      console.log('[v0] Test results:', { count: testsData?.length, error: testsError })
 
       if (testsError) throw testsError
 
       // Fetch activity artifacts
-      console.log('[v0] Fetching artifacts...')
       const { data: artifactsData, error: artifactsError } = await supabase
         .from('dtc_activity_artifacts')
         .select('*')
-        .eq('user_id', user.id)
+        .eq('user_id', ownerId)
         .order('completed_at', { ascending: false })
 
-      console.log('[v0] Artifacts:', { count: artifactsData?.length, error: artifactsError })
 
       if (artifactsError) throw artifactsError
 
       // Fetch progress milestones
-      console.log('[v0] Fetching milestones...')
       const { data: milestonesData, error: milestonesError } = await supabase
         .from('dtc_progress_milestones')
         .select('*')
-        .eq('user_id', user.id)
+        .eq('user_id', ownerId)
         .order('achieved_at', { ascending: false })
 
-      console.log('[v0] Milestones:', { count: milestonesData?.length, error: milestonesError })
 
       if (milestonesError) throw milestonesError
 
@@ -271,21 +168,17 @@ export default function A4DocumentsPage() {
         totalPoints,
       }
 
-      console.log('[v0] Final stats:', newStats)
       setStats(newStats)
-    } catch (err) {
-      console.error('[v0] Error fetching documents:', err)
-      setError('Error al cargar documentos')
+    } catch {
+      setError('No pudimos cargar tus documentos.')
     } finally {
       setLoading(false)
     }
-  }, [authLoading, user])
+  }, [ownerId])
 
   useEffect(() => {
-    if (!authLoading && user) {
-      fetchDocuments()
-    }
-  }, [fetchDocuments, authLoading, user])
+    void fetchDocuments()
+  }, [fetchDocuments])
 
   const getTypeIcon = (type: string) => {
     switch (type?.toLowerCase()) {
@@ -326,18 +219,29 @@ export default function A4DocumentsPage() {
     return (
       <div className="min-h-screen bg-background p-6">
         <div className="flex items-center justify-center h-96">
-          <Loader className="w-12 h-12 animate-spin text-primary" />
+          <span role="status" className="flex items-center gap-2"><Loader aria-hidden="true" className="size-5 animate-spin text-primary" />Cargando tus documentos…</span>
         </div>
       </div>
     )
   }
+
+  if (error) return (
+    <section className="space-y-4 p-6">
+      <h1 className="text-2xl font-bold">Documentos</h1>
+      <p role="alert">{error} Esto no significa que no tengas registros.</p>
+      <div className="flex flex-wrap items-center gap-4">
+        <Button onClick={() => void fetchDocuments()}>Reintentar</Button>
+        <Link href="/despega/recorrido" className="inline-flex min-h-11 items-center underline">Volver a mi recorrido</Link>
+      </div>
+    </section>
+  )
 
   return (
     <div className="min-h-screen bg-background">
       <div className="p-6 space-y-6">
         {/* Header */}
         <div className="space-y-2">
-          <h1 className="text-3xl font-bold text-foreground">Mi Workspace DTC</h1>
+          <h1 className="text-3xl font-bold text-foreground">Mis documentos</h1>
           <p className="text-muted-foreground">
             Gestiona todos tus documentos, resultados de pruebas, actividades y logros en un solo lugar.
           </p>
@@ -374,14 +278,15 @@ export default function A4DocumentsPage() {
           <div className="flex-1 relative">
             <Search className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
             <Input
+              aria-label="Buscar documentos, pruebas o logros"
               placeholder="Buscar documentos, pruebas o logros..."
               className="pl-10"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
           </div>
-          <Select value={filterType || 'all'} onValueChange={(val) => setFilterType(val === 'all' ? null : val)}>
-            <SelectTrigger className="w-full md:w-48">
+          {canFilterType && <Select value={filterType || 'all'} onValueChange={(val) => setFilterType(val === 'all' ? null : val)}>
+            <SelectTrigger aria-label="Filtrar por tipo" className="w-full md:w-48">
               <SelectValue placeholder="Filtrar por tipo" />
             </SelectTrigger>
             <SelectContent>
@@ -393,29 +298,33 @@ export default function A4DocumentsPage() {
               <SelectItem value="career_roadmap">Ruta de Carrera</SelectItem>
               <SelectItem value="interview_prep">Prep. Entrevista</SelectItem>
             </SelectContent>
-          </Select>
+          </Select>}
         </div>
 
         {/* Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-4 border-0" style={{ backgroundColor: `rgba(225, 120, 130, 0.15)`, borderBottom: `1px solid rgba(225, 120, 130, 0.4)` }}>
+          <TabsList aria-label="Categorías de documentos" className="grid h-auto w-full grid-cols-2 gap-1 border-0 sm:grid-cols-4 [&>button]:min-h-11" style={{ backgroundColor: `rgba(225, 120, 130, 0.15)`, borderBottom: `1px solid rgba(225, 120, 130, 0.4)` }}>
             <TabsTrigger value="timeline" className="flex items-center gap-2 text-slate-300 data-[state=active]:text-white" style={{ color: 'inherit' }}>
               <Calendar className="w-4 h-4" />
-              <span className="hidden sm:inline">Timeline</span>
+              <span>Historial</span>
             </TabsTrigger>
             <TabsTrigger value="tests" className="flex items-center gap-2 text-slate-300 data-[state=active]:text-white" style={{ color: 'inherit' }}>
               <TestTube className="w-4 h-4" />
-              <span className="hidden sm:inline">Pruebas</span>
+              <span>Pruebas</span>
             </TabsTrigger>
             <TabsTrigger value="artifacts" className="flex items-center gap-2 text-slate-300 data-[state=active]:text-white" style={{ color: 'inherit' }}>
               <FileText className="w-4 h-4" />
-              <span className="hidden sm:inline">Artefactos</span>
+              <span>Entregables</span>
             </TabsTrigger>
             <TabsTrigger value="progress" className="flex items-center gap-2 text-slate-300 data-[state=active]:text-white" style={{ color: 'inherit' }}>
               <Trophy className="w-4 h-4" />
-              <span className="hidden sm:inline">Logros</span>
+              <span>Logros</span>
             </TabsTrigger>
           </TabsList>
+          {shown === 0 && <div className="space-y-2 py-4">
+            <p role="status">{query || kind ? 'No hay coincidencias con estos filtros.' : 'Todavía no tienes registros en esta vista.'}</p>
+            {(query || kind) && <Button variant="outline" onClick={() => { setSearchQuery(''); setFilterType(null) }}>Limpiar filtros</Button>}
+          </div>}
 
           {/* Timeline Tab */}
           <TabsContent value="timeline" className="space-y-4">

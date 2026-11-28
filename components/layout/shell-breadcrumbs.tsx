@@ -6,6 +6,10 @@ import { ChevronRight, Home } from 'lucide-react'
 
 const routeLabels: Record<string, string> = {
   despega: 'Inicio',
+  recorrido: 'Mi recorrido',
+  dashboard: 'Panel',
+  'job-decoder': 'Decodificador de vacantes',
+  'cv-builder-studio': 'Taller de CV',
   gamificacion: 'Mi evolución',
   'conozcamonos-1': 'Conozcámonos',
   'a1-cerebral-intro': 'Despega Cerebral',

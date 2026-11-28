@@ -31,6 +31,7 @@ for (const path of [
   'lib/journey/service.ts', 'lib/journey/flow-service.ts',
   'lib/outcomes/response-capture.ts', 'lib/outcomes/response-history.ts',
   'app/despega/recorrido/page.tsx',
+  'app/despega/a4-documents/page.tsx',
   'app/despega/a1-cerebral-intro/page.tsx', 'app/despega/a1-cerebral-intro/layout.tsx',
   'app/despega/a2/layout.tsx', 'app/despega/a2/page.tsx',
   'app/despega/a2/intro/layout.tsx', 'app/despega/a2/intro/page.tsx',

@@ -15,7 +15,8 @@ import type {
 } from '../types'
 import { getRubric, formatRubricForPrompt, getPassingScore } from './rubrics'
 import { captureMemory } from '../context/memory-manager'
-import { generateText } from 'ai'
+import OpenAI from 'openai'
+import { parseRubricEvaluation } from './rubric-response'
 import { buildAgentPrompt, getAgent } from '../registries/agents'
 
 // =============================================================================
@@ -96,10 +97,9 @@ export async function evaluateInterviewAnswer(
       evaluation,
     }
   } catch (error) {
-    console.error('[Evaluator] Error evaluating answer:', error)
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Unknown evaluation error',
+      error: 'No se pudo completar la evaluación. Vuelve a intentarlo.',
     }
   }
 }
@@ -130,15 +130,19 @@ async function generateAIEvaluation(params: {
   const systemPrompt = buildEvaluationSystemPrompt(context, rubric)
   const userPrompt = buildEvaluationUserPrompt(question, answer, rubric)
 
-  const { text } = await generateText({
-    model: 'anthropic/claude-sonnet-4-20250514',
-    system: systemPrompt,
-    prompt: userPrompt,
-    temperature: 0.3, // Lower temperature for more consistent evaluations
+  const apiKey = process.env.OPENAI_API_KEY
+  if (!apiKey) throw new Error('Evaluación no disponible: falta configurar OpenAI.')
+  const result = await new OpenAI({ apiKey, timeout: 30_000, maxRetries: 0 }).chat.completions.create({
+    model: process.env.OPENAI_EVALUATION_MODEL || 'gpt-4o-mini',
+    messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }],
+    response_format: { type: 'json_object' },
+    temperature: 0.3,
   })
+  const text = result.choices[0]?.message?.content
+  if (!text?.trim()) throw new Error('OpenAI no devolvió una evaluación.')
 
   // Parse the AI response
-  return parseEvaluationResponse(text, rubric)
+  return parseRubricEvaluation(text, rubric.criteria.map(criterion => criterion.id))
 }
 
 function buildEvaluationSystemPrompt(
@@ -160,7 +164,7 @@ Sé justo pero exigente. Busca evidencia concreta antes de dar puntajes altos.
 ${formatRubricForPrompt(rubric)}
 
 INSTRUCCIONES DE EVALUACIÓN:
-1. Lee la pregunta y la respuesta cuidadosamente
+1. Lee la pregunta y la respuesta cuidadosamente. Incluye exactamente una puntuación por cada criterionId: ${rubric.criteria.map(c => c.id).join(', ')}.
 2. Evalúa cada criterio de 1 a 5 siguiendo la guía de puntuación
 3. Proporciona feedback específico para cada criterio
 4. Identifica 2-3 fortalezas específicas
@@ -207,68 +211,6 @@ Evalúa esta respuesta según la rúbrica del módulo ${rubric.moduleId}.
 Responde con el JSON de evaluación.`
 }
 
-function parseEvaluationResponse(
-  text: string,
-  rubric: ModuleRubric
-): AIEvaluationResult {
-  try {
-    // Extract JSON from the response (in case there's extra text)
-    const jsonMatch = text.match(/\{[\s\S]*\}/)
-    if (!jsonMatch) {
-      throw new Error('No JSON found in response')
-    }
-
-    const parsed = JSON.parse(jsonMatch[0])
-
-    // Validate and normalize scores
-    const scores: EvaluationScore[] = (parsed.scores || []).map((s: {
-      criterionId: string
-      score: number
-      feedback: string
-    }) => ({
-      criterionId: s.criterionId,
-      score: Math.min(5, Math.max(1, Math.round(s.score))),
-      feedback: s.feedback || '',
-    }))
-
-    // Ensure all criteria have scores
-    for (const criterion of rubric.criteria) {
-      if (!scores.find(s => s.criterionId === criterion.id)) {
-        scores.push({
-          criterionId: criterion.id,
-          score: 3, // Default to middle score
-          feedback: 'No evaluado específicamente.',
-        })
-      }
-    }
-
-    return {
-      scores,
-      overallFeedback: parsed.overallFeedback || 'Evaluación completada.',
-      strengths: parsed.strengths || [],
-      improvements: parsed.improvements || [],
-      patternObserved: parsed.patternObserved || undefined,
-      nextRecommendation: parsed.nextRecommendation || undefined,
-      confidence: Math.min(1, Math.max(0, parsed.confidence || 0.8)),
-    }
-  } catch (error) {
-    console.error('[Evaluator] Error parsing AI response:', error)
-    console.error('[Evaluator] AI response could not be parsed')
-
-    // Return a default evaluation on parse error
-    return {
-      scores: rubric.criteria.map(c => ({
-        criterionId: c.id,
-        score: 3,
-        feedback: 'Error al procesar la evaluación.',
-      })),
-      overallFeedback: 'Hubo un error al procesar la evaluación. Por favor intenta de nuevo.',
-      strengths: [],
-      improvements: ['Intenta responder de nuevo para una evaluación completa.'],
-      confidence: 0.3,
-    }
-  }
-}
 
 // =============================================================================
 // SCORE CALCULATION
@@ -358,8 +300,7 @@ async function saveEvaluation(evaluation: Evaluation): Promise<void> {
     })
 
   if (error) {
-    console.error('[Evaluator] Error saving evaluation:', error)
-    // Don't throw - evaluation was generated successfully
+    throw new Error('No se pudo guardar la evaluación.')
   }
 }
 
