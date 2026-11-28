@@ -21,6 +21,7 @@ const routeLabels: Record<string, string> = {
   'a2-outcome-follow-up': 'A2 · Revisión',
   'a3-intro': 'Entrenamiento',
   a3: 'Entrenamiento',
+  'answer-architecture': 'Arquitectura de Respuestas',
   'a3-outcome-baseline': 'A3 · Punto de partida',
   'a3-outcome-follow-up': 'A3 · Revisión',
   interview: 'Entrevista',
