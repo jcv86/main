@@ -1,0 +1,39 @@
+name: Personal data access boundaries
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261128203834_restrict_personal_and_role_tables_to_intended_owners.sql'
+      - 'scripts/owner-boundary-*.sql'
+      - '.github/workflows/owner-boundary.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-owners:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      db:
+        image: postgres:17
+        env:
+          POSTGRES_DB: dtc_acl_local
+          POSTGRES_PASSWORD: ci_only
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 3s --health-timeout 3s --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: ci_only
+      PGDATABASE: dtc_acl_local
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check both owners with the production migration
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f scripts/owner-boundary-fixture.sql
+          for pass in 1 2; do
+            psql -X -1 -v ON_ERROR_STOP=1 -f supabase/migrations/20261128203834_restrict_personal_and_role_tables_to_intended_owners.sql
+          done
+          psql -X -v ON_ERROR_STOP=1 -f scripts/owner-boundary-verify.sql
