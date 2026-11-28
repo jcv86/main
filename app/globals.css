@@ -34,7 +34,7 @@ button,
 }
 
 /* Prevent input fields from resizing */
-input,
+input:not([type="checkbox"]):not([type="radio"]),
 textarea,
 select {
   min-height: 44px;
@@ -413,7 +413,7 @@ select {
   }
   
   /* Larger touch targets on mobile */
-  button, a, input, select, textarea {
+  button, a, input:not([type="checkbox"]):not([type="radio"]), select, textarea {
     min-height: 44px;
     min-width: 44px;
   }
@@ -424,15 +424,15 @@ select {
     line-height: 1.6;
   }
   
-  h1 {
+  h1:not(:where([data-dtc-workspace] *)) {
     font-size: clamp(24px, 6vw, 48px);
   }
   
-  h2 {
+  h2:not(:where([data-dtc-workspace] *)) {
     font-size: clamp(20px, 5vw, 32px);
   }
   
-  h3 {
+  h3:not(:where([data-dtc-workspace] *)) {
     font-size: clamp(18px, 4vw, 24px);
   }
 }
@@ -763,5 +763,32 @@ select {
   .container {
     padding-left: 1rem;
     padding-right: 1rem;
+  }
+}
+
+/* Workspace defaults; explicit component utilities still take precedence. */
+@layer base {
+  :where([data-dtc-workspace]) h1 {
+    font-size: clamp(1.5rem, 3vw, 2.25rem);
+    line-height: 1.2;
+    letter-spacing: -0.025em;
+  }
+
+  :where([data-dtc-workspace]) h2 {
+    font-size: clamp(1.125rem, 2vw, 1.375rem);
+    line-height: 1.3;
+    letter-spacing: -0.015em;
+  }
+
+  :where([data-dtc-workspace]) h3 {
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+
+  :where([data-dtc-workspace]) label {
+    font-size: 0.875rem;
+    line-height: 1.4;
+    letter-spacing: normal;
+    text-transform: none;
   }
 }

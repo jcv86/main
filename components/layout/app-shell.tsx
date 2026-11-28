@@ -339,7 +339,7 @@ export function AppShell({ children, flow }: { children: React.ReactNode; flow: 
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div data-dtc-workspace className="min-h-screen bg-background text-foreground">
       <a
         href="#main-content"
         className="fixed left-4 top-4 z-[100] -translate-y-24 rounded-[var(--dtc-radius-sm)] bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-transform focus:translate-y-0"
