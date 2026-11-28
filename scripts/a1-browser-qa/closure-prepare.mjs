@@ -55,7 +55,7 @@ for (const path of [
   'app/api/a3/user-progress/route.ts', 'app/api/v1-analytics/route.ts',
   'app/api/gamification/global/route.ts', 'app/api/auth/signout/route.ts',
   'app/api/a4/search-intents/route.ts',
-  'app/api/a4/opportunities/catalog/route.ts', 'app/api/career/objective/route.ts',
+  'app/api/a4/opportunities/catalog/route.ts', 'app/api/a4/opportunities/for-me/route.ts', 'app/api/career/objective/route.ts',
 ]) copy(path)
 for (const stage of ['a1', 'a2', 'a3']) {
   for (const role of ['baseline', 'follow-up']) copy(`app/despega/${stage}-outcome-${role}/page.tsx`)
