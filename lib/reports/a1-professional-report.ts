@@ -25,6 +25,7 @@ export interface A1ProfessionalReportInput {
 }
 
 export interface A1ProfessionalReport {
+  initialC1: { challenge: string; objective: string }
   assessmentDate: string | null
   generatedAt: string
   primary: A1DiscDimension | null
@@ -122,6 +123,7 @@ export function buildA1ProfessionalReport(input: A1ProfessionalReportInput): A1P
         || (Object.values(c2).some((value) => answerList(value).length > 0) && !c2CompletedAt),
     },
     rawScores, intensities,
+    initialC1: { challenge: answerText(c1['3']), objective: answerText(c1['4']) },
     answeredContextItems: contextValues.filter((value) => answerList(value).length > 0).length,
     dimensions: A1_DIMENSIONS.map((key) => ({
       key, name: DESPEGA_PROFILES[key].nombre, professionalName: DESPEGA_PROFILES[key].nombreProfesional,

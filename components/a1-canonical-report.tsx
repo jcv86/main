@@ -11,6 +11,7 @@ import { A1IndividualSection } from '@/components/reports/a1-individual-section'
 import reportStyles from '@/components/reports/report-document.module.css'
 import type { A1ProfessionalReport } from '@/lib/reports/a1-professional-report'
 import { formatReportDate } from '@/lib/reports/report-evidence'
+import { C1_START } from '@/lib/reports/c1-starting-point'
 
 interface A1CanonicalReportProps { report: A1ProfessionalReport }
 const panel = 'border-slate-700 bg-slate-900/80 print:border-slate-300 print:bg-white print:text-slate-950'
@@ -41,6 +42,16 @@ export function A1CanonicalReport({ report }: A1CanonicalReportProps) {
 
         {!report.reviewable && <section role="status" data-report-card className="rounded-2xl border border-amber-400/40 p-6"><h2 className="text-xl font-semibold">La lectura requiere revisión</h2><p className="mt-3 text-sm leading-relaxed text-slate-200">Hay datos ausentes, no válidos o que no concuerdan con el registro de respuestas. No los sustituimos por puntajes neutros ni asignamos un perfil para completar el informe.</p><Button asChild variant="outline" className="mt-4 print:hidden"><Link href="/despega/a1-cerebral">Revisar mi evaluación A1</Link></Button></section>}
 
+        <section data-report-card aria-labelledby="c1-declarado" className="space-y-3 rounded-xl border border-slate-700 p-5">
+          <h2 id="c1-declarado" className="text-2xl font-semibold">Lo que declaraste en C1</h2>
+          <p>Fuente: Conozcámonos 1. Este era tu punto de partida, no una conclusión del cuestionario.</p>
+          <dl className="grid gap-4 sm:grid-cols-2">
+            <div className="min-w-0"><dt className="font-semibold">Mi desafío inicial</dt><dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">{report.initialC1.challenge || 'Sin respuesta registrada'}</dd></div>
+            <div className="min-w-0"><dt className="font-semibold">Mi objetivo inicial a 90 días</dt><dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">{report.initialC1.objective || 'Sin respuesta registrada'}</dd></div>
+          </dl>
+          <Link href={C1_START} className="inline-flex min-h-11 items-center underline print:hidden">Revisar mi punto de partida completo</Link>
+        </section>
+        <h2 className="text-2xl font-semibold">Interpretación de tus preferencias en A1</h2>
         <A1IndividualSection value={report.understanding} editRevision={report.clarificationEditRevision} />
 
         <section aria-labelledby="profile-heading" className="space-y-5">

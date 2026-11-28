@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { buildA1ProfessionalReport, discNetScoreToIntensity } from '../lib/reports/a1-professional-report'
+import { startingPoint, OTHER_PREFIX, OTHER_LIMIT } from '../lib/reports/c1-starting-point'
+import { validateAssessmentDraft } from '../lib/assessment-drafts'
 
 assert.equal(discNetScoreToIntensity(-28), 0)
 assert.equal(discNetScoreToIntensity(0), 50)
@@ -23,6 +25,19 @@ assert.equal(report.secondary, 'S')
 assert.equal(report.generatedAt, '2026-08-29T13:00:00.000Z')
 assert.deepEqual(report.intensities, { D: 75, I: 25, S: 52, C: 48 })
 assert.equal(report.context.objective90Days, 'Objetivo final a 90 días')
+assert.deepEqual(report.initialC1, { challenge: 'Desafío observable', objective: 'Objetivo inicial' })
+assert.equal(buildA1ProfessionalReport({rawScores:{},c2Responses:{'1':'Solo C2'}}).initialC1.objective,'')
+const declaration = {'1':['Independiente/Freelancer', OTHER_PREFIX + 'Docencia por horas'],'3':'Mi texto\ncon matices','4':null,'8':'Campo no reconocido'}
+const receipt = startingPoint(declaration)
+assert.equal(receipt.length, 7)
+assert.deepEqual(receipt[0].answers, declaration['1'])
+assert.deepEqual(receipt[2].answers, [declaration['3']])
+assert.deepEqual(receipt[3].answers, [])
+assert.ok(startingPoint(null).every(item => item.answers.length === 0))
+const acceptsDraft = (id: string, value: string) => validateAssessmentDraft('c1', {schemaVersion:1,currentQuestion:0,answers:{[id]:[value]}}).valid
+assert.ok(acceptsDraft('1', OTHER_PREFIX + 'Docencia por horas'))
+assert.ok(!acceptsDraft('2', OTHER_PREFIX + 'Sin opción Otro'))
+assert.ok(!acceptsDraft('5', OTHER_PREFIX + 'x'.repeat(OTHER_LIMIT+1)))
 assert.deepEqual(report.context.targetSkills, ['Liderazgo', 'Comunicación'])
 assert.deepEqual(report.context.barriers, ['Falta de tiempo'])
 assert.equal(report.answeredContextItems, 8)

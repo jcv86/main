@@ -484,6 +484,42 @@ try {
   await verifyCaseHandoff({ db, base, alpha, beta, page:await alphaContext.newPage(), other:await betaContext.newPage(), api, record, check })
   assert.deepEqual(deliveryLayout.filter(item=>item.documentWidth>item.viewport+1),[],'Delivery pages must fit both viewports')
 
+  await startPhase('c1-receipt')
+  activeStep = 'c1_submit_and_reopen'
+  const c1Context = await context()
+  try {
+    const p = await c1Context.newPage()
+    // Only the editorial text validator is substituted; no OpenAI requests for fixtures.
+    await p.route('**/api/conozcamonos/validate-response', r => r.fulfill({json:{valid:true}}))
+    await login(p,fixture.c1Pilot,'/despega/conozcamonos-1')
+    const button = name => p.getByRole('button',{name,exact:true})
+    const choose = async name => {await button(name).click();await button('Siguiente').click()}
+    await button('Otro').click()
+    await p.getByLabel('Aclara tu selección Otro').fill('Docencia por horas')
+    await button('Siguiente').click()
+    await button('3-5 años').waitFor()
+    await p.reload()
+    await choose('3-5 años')
+    for (const text of ['Necesito preparar ejemplos para una entrevista.', 'Quiero mostrar mi experiencia en docencia.']) {
+      await p.getByPlaceholder('Escribe tu respuesta aquí o usa el micrófono...').fill(text)
+      await button('Siguiente').click()
+    }
+    await choose('Solo/a')
+    await choose('3-5 horas')
+    await button('Contenido escrito').click()
+    await button('Guardar y ver mi punto de partida').click()
+    await p.waitForURL('**/despega/mi-punto-de-partida')
+    await p.reload()
+    await p.getByText('Otro: Docencia por horas',{exact:true}).waitFor()
+    await p.getByText('Quiero mostrar mi experiencia en docencia.',{exact:true}).waitFor()
+    assert.equal(await p.getByRole('textbox').count(),0)
+    await p.goto(base+'/despega/recorrido')
+    await p.getByRole('link',{name:'Consultar mi ficha de C1'}).click()
+    await p.getByText('Otro: Docencia por horas',{exact:true}).waitFor()
+    const submitted = await db.query('select responses from public.canon_conozcamonos_1_responses where user_id=$1',[fixture.c1Pilot.id])
+    assert.equal(submitted.rowCount,1); assert.deepEqual(submitted.rows[0].responses['1'],['Otro: Docencia por horas'])
+    record('new_owner_completed_seven_c1_questions_draft_reload_receipt_and_recorrido')
+  } finally { await c1Context.close() }
   assert.deepEqual(javascriptErrors,[])
   assert.equal(blockedHosts.size,0,'Real tested pages must not require any remote browser resource')
   record('no_javascript_exceptions_or_external_browser_requests')

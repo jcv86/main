@@ -1,5 +1,6 @@
 import { CONOZCAMONOS_1_QUESTIONS } from '@/lib/canon-conozcamonos-1-questions'
 import { DISC_TEST_QUESTIONS } from '@/lib/disc-test-questions'
+import { OTHER_LIMIT, OTHER_PREFIX } from '@/lib/reports/c1-starting-point'
 
 export const ASSESSMENT_TYPES = ['c1', 'a1'] as const
 export type AssessmentType = (typeof ASSESSMENT_TYPES)[number]
@@ -32,7 +33,9 @@ function validateC1Answers(value: unknown) {
     if (!question) return false
     if (question.type === 'text') return typeof answer === 'string' && answer.length <= 500
     if (!Array.isArray(answer) || answer.length === 0 || answer.length > (question.options?.length ?? 0)) return false
-    return answer.every((option) => typeof option === 'string' && question.options?.includes(option))
+    return answer.every((option) => typeof option === 'string' && (question.options?.includes(option) ||
+      (question.options?.includes('Otro') && option.startsWith(OTHER_PREFIX) &&
+        option.length <= OTHER_PREFIX.length + OTHER_LIMIT)))
   })
 }
 

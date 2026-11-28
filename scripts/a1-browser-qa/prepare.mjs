@@ -52,6 +52,7 @@ export default async function Page(){const s=await createClient();const {data:{u
 `)
 for (const path of ['app/api/a1-cerebral-save/route.ts', 'app/api/a1/clarifications/route.ts']) write(path, readFileSync(join(repo, path), 'utf8'))
 for (const path of ['app/api/preferences/route.ts', 'app/despega/settings/page.tsx']) write(path, readFileSync(join(repo, path), 'utf8'))
+write('app/despega/mi-punto-de-partida/page.tsx', readFileSync(join(repo, 'app/despega/mi-punto-de-partida/page.tsx'), 'utf8'))
 write('app/api/auth/signout/route.ts', readFileSync(join(repo, 'app/api/auth/signout/route.ts'), 'utf8'))
 writeFileSync(join(root, 'evidence/scope.json'), JSON.stringify({ commit: process.env.A1_SOURCE_COMMIT, environment: 'disposable-local-supabase-and-next', genuine: ['Supabase Auth', 'JWT', 'PostgREST', 'PostgreSQL', 'actual production middleware and sign-out route', 'actual A1 save, clarification and preferences route exports', 'actual report, identity and settings components', 'Chromium at 1440 and 390x844'], substituted: ['minimal laboratory page shell and credential form in place of external OAuth UI', 'C1/C2 capture seeded as synthetic fixtures', 'pilot admission function is a lab allowlist fixture', 'system fallback font, not production font loading'], notVerified: ['Google or LinkedIn provider exchange', 'Vercel preview OAuth allowlist', 'full production onboarding', 'A2-A4 integral route', 'psychometric validity'] }, null, 2))
 console.log('Isolated A1 browser application prepared; no production routes or environment copied.')

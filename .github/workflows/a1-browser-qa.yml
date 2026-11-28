@@ -53,6 +53,8 @@ on:
       - 'app/despega/a2/**'
       - 'app/despega/a3/**'
       - 'app/despega/recorrido/**'
+      - 'app/despega/mi-punto-de-partida/**'
+      - 'app/despega/conozcamonos-1/**'
       - 'app/despega/objetivo-laboral/**'
       - 'app/providers.tsx'
       - 'app/despega/settings/**'

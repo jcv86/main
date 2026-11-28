@@ -10,6 +10,7 @@ import { closureLab, safeFailure } from './closure-lab.mjs'
 import { verifyObjectiveWriterCompatibility } from './closure-objective-compat'
 
 const canonicalMigrations = [
+  '20260826010000_assessment_drafts.sql',
   '20260915160000_canonical_journey_foundation.sql',
   '20260915160100_canonical_journey_security.sql',
   '20260920135500_outcome_engine_s1_foundation.sql',
@@ -161,7 +162,7 @@ async function main() {
     assert.ok(scoring.valid && scoring.value, 'Use the actual A1 validator for synthetic evidence')
     const a1 = scoring.value!
     const users: Array<{ label: string; id: string; email: string }> = []
-    for (const label of ['closure-alpha', 'closure-beta']) {
+    for (const label of ['closure-alpha', 'closure-beta', 'closure-c1']) {
       const email = `dtc-qa-${label}@example.invalid`
       const created = await admin.auth.admin.createUser({ email, password, email_confirm: true,
         user_metadata: { full_name: `QA sintético ${label}` } })
@@ -170,6 +171,7 @@ async function main() {
       users.push({ label, id, email })
       await db.query('insert into public.users(id,email,full_name) values($1,$2,$3)', [id,email,`QA sintético ${label}`])
       await db.query("insert into public.pilot_memberships(user_id,access_kind) values($1,'grandfathered')", [id])
+      if (label === 'closure-c1') continue // No seeded history: this account completes the actual form.
       await db.query(`insert into public.despega_user_profiles(user_id,onboarding_conozcamonos_1_completed,
         a1_cerebral_intro_seen,a1_cerebral_completed,a1_results_saved,a1_report_seen,conozcamonos_2_completed,
         a2_intro_seen,camino_foco,camino_persona_active,camino_profesional_active)
@@ -190,13 +192,13 @@ async function main() {
       key, label: instrument.label, outcomeKey: instrument.outcomeKey, stage: instrument.stage,
       prompts: instrument.prompts.map(({key,label})=>({key,label})),
     }))
-    writeFileSync(fixturesPath, JSON.stringify({ scope:'disposable-local-closure', users, password,
+    writeFileSync(fixturesPath, JSON.stringify({ scope:'disposable-local-closure', users: users.filter(u => u.label !== 'closure-c1'), c1Pilot: users.find(u => u.label === 'closure-c1'), password,
       instrumentVersion: OUTCOME_CAPTURE_VERSION, instruments }), { mode:0o600 })
     writeFileSync(join(evidence,'closure-seed.json'), JSON.stringify({
       canonicalMigrations, outcomePolicy: 'canonical owner SELECT, server INSERT; no fixture override',
-      realAuthOwners: 2, outcomeRowsSeeded: 0, remoteOperations: 0, verdict:'PASS',
+      realAuthOwners: 3, outcomeRowsSeeded: 0, remoteOperations: 0, verdict:'PASS',
     }, null, 2))
-    console.log('Closure seed: two synthetic local Auth owners; canonical outcome RLS and server-only writes verified.')
+    console.log('Closure seed: two outcome owners and one fresh C1 owner in local Auth; no external account.')
   } finally { await db.end() }
 }
 

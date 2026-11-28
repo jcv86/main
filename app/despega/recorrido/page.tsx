@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/server'
 import { splitDecoderLines } from '@/lib/a3/job-decoder'
 import { findApplicationCase, listApplicationCases, readCaseAnswers, type ApplicationCase } from '@/lib/a3/application-cases'
 import { checkA3ModuleAccess } from '@/lib/a3-access-control'
+import { C1_START } from '@/lib/reports/c1-starting-point'
 
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: 'Mi recorrido A1–A4 | DespegaTuCarrera', robots: { index: false, follow: false } }
@@ -96,6 +97,11 @@ export default async function RecorridoPage({ searchParams }: { searchParams: Pr
         </section>
       )}
       <JourneyFlowPanel flow={flow} />
+      <section aria-labelledby="inicio-c1" className="space-y-1 rounded-xl border border-border bg-card p-4 sm:p-6">
+        <h2 id="inicio-c1" className="text-xl font-semibold">Mi punto de partida</h2>
+        <p>Vuelve a lo que declaraste en Conozcámonos 1, antes de la interpretación de A1.</p>
+        <Link href={C1_START} prefetch={false} className="inline-flex min-h-11 items-center underline">Consultar mi ficha de C1</Link>
+      </section>
     </PageContainer>
   )
 }
