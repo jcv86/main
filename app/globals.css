@@ -766,6 +766,15 @@ select {
   }
 }
 
+/* Keep the header and content aligned with the fixed 18rem desktop rail.
+   Bound the inset by available inline space: a narrow layout must not
+   inherit a desktop-sized gutter while the viewport changes. */
+@media (min-width: 1024px) {
+  .dtc-shell-pane {
+    padding-inline-start: clamp(0px, calc(100% - 44rem), 18rem);
+  }
+}
+
 /* Workspace defaults; explicit component utilities still take precedence. */
 @layer base {
   :where([data-dtc-workspace]) h1 {

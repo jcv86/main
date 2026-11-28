@@ -347,7 +347,7 @@ export function AppShell({ children, flow }: { children: React.ReactNode; flow: 
         Saltar al contenido
       </a>
 
-      <header className="sticky top-0 z-40 border-b border-border bg-background/88 backdrop-blur-xl lg:pl-72">
+      <header className="dtc-shell-pane sticky top-0 z-40 border-b border-border bg-background/88 backdrop-blur-xl">
         <div className="flex min-h-16 items-center gap-3 px-4 py-2 sm:px-6 lg:px-8">
           <Button
             ref={menuButtonRef}
@@ -383,7 +383,7 @@ export function AppShell({ children, flow }: { children: React.ReactNode; flow: 
             </div>
           </div>
 
-          <Button variant="ghost" size="icon" aria-label="Perfil" asChild>
+          <Button variant="ghost" size="icon" className="shrink-0" aria-label="Perfil" asChild>
             <Link href="/despega/settings">
               <UserCircle className="h-5 w-5" />
             </Link>
@@ -458,7 +458,7 @@ export function AppShell({ children, flow }: { children: React.ReactNode; flow: 
         </div>
       )}
 
-      <div className="lg:pl-72">
+      <div className="dtc-shell-pane">
         <main id="main-content" tabIndex={-1} className="min-h-[calc(100vh-4rem)] outline-none">
           <div className="mx-auto w-full max-w-[var(--dtc-content-max,88rem)] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
             {children}
