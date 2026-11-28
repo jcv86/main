@@ -6,6 +6,7 @@ import {
 } from './report-evidence'
 import { answerText, answerList } from '@/lib/a1/individual-evidence'
 import { buildIndividualUnderstanding, type IndividualUnderstanding } from '@/lib/a1/individual-understanding'
+import { hasC2Answers } from './c2-context'
 
 export type { A1DiscDimension } from './report-evidence'
 
@@ -25,6 +26,8 @@ export interface A1ProfessionalReportInput {
 }
 
 export interface A1ProfessionalReport {
+  hasC2Context: boolean
+  initialC1: { challenge: string; objective: string }
   assessmentDate: string | null
   generatedAt: string
   primary: A1DiscDimension | null
@@ -113,7 +116,8 @@ export function buildA1ProfessionalReport(input: A1ProfessionalReportInput): A1P
     patternSource, scoreEvidence,
     questionCount: DISC_TEST_QUESTIONS.length,
     understanding,
-    clarificationEditRevision: input.editRevision || null,
+    hasC2Context: hasC2Answers(c2),
+    clarificationEditRevision: c2CompletedAt && hasC2Answers(c2) ? input.editRevision || null : null,
     provenance: {
       c1CompletedAt, c2CompletedAt,
       latestDatedSource: latestReportTimestamp([assessmentDate, c1CompletedAt, c2CompletedAt, understanding.clarificationSavedAt]),
@@ -122,6 +126,7 @@ export function buildA1ProfessionalReport(input: A1ProfessionalReportInput): A1P
         || (Object.values(c2).some((value) => answerList(value).length > 0) && !c2CompletedAt),
     },
     rawScores, intensities,
+    initialC1: { challenge: answerText(c1['3']), objective: answerText(c1['4']) },
     answeredContextItems: contextValues.filter((value) => answerList(value).length > 0).length,
     dimensions: A1_DIMENSIONS.map((key) => ({
       key, name: DESPEGA_PROFILES[key].nombre, professionalName: DESPEGA_PROFILES[key].nombreProfesional,

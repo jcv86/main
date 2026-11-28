@@ -60,7 +60,7 @@ const onboardingCopy: Record<string, [string,string]> = {
   '/despega/conozcamonos-1': ['Completar mi contexto inicial', 'Ubica tu punto de partida antes de interpretar preferencias.'],
   '/despega/a1-cerebral-intro': ['Conocer Despega Cerebral', 'Revisa cómo responder y qué puede aportar esta evaluación.'],
   '/despega/a1-cerebral': ['Continuar mi evaluación A1', 'Completa las elecciones pendientes sin fabricar resultados.'],
-  '/despega/conozcamonos-2': ['Completar mi contexto posterior', 'Añade tu objetivo y restricciones antes del informe A1.'],
+  '/despega/conozcamonos-2': ['Completar mi contexto posterior', 'Tu informe de Despega Cerebral ya está disponible. Añade tu objetivo y tus restricciones para orientar Tu Ruta.'],
   '/despega/a1-report': ['Revisar mi lectura individual', 'Revisa tu informe y sus matices antes de introducir Tu Ruta.'],
   '/despega/a2/intro': ['Conocer mi Ruta de 30 días', 'Revisa el ciclo inicial, sus ampliaciones y los checkpoints de entrenamiento.'],
   '/despega/a2': ['Continuar Tu Ruta', 'Retoma las acciones habilitadas de tu recorrido.'],
@@ -139,12 +139,13 @@ export function buildJourneyFlow(input: FlowInput) {
     const done=stage.id==='A1'?onboardingComplete:stage.id==='A2'?completedDays.length===90:stage.id==='A3'?input.a3RouteClosed:false
     const active=allowed&&(stage.id==='A4'?radarJourneyAvailable&&!personalPractice:stage.id==='A1'?!onboardingComplete:next.href.startsWith(`/despega/${stage.id.toLowerCase()}`))
     const state=!allowed?'locked':done?'completed':active?'active':'available'
-    const detail=stage.id==='A1'?(onboardingComplete?'Lectura y contexto revisados':'Contexto, evaluación, C2 e informe antes de A2')
+    const detail=stage.id==='A1'?(onboardingComplete?'Lectura y contexto revisados':'Informe al terminar la evaluación; C2 añade contexto para Tu Ruta')
       :stage.id==='A2'?`${cycleCompletedDays}/${activeHorizon} días del ciclo activo · ${completedDays.length} días registrados en total`
       :stage.id==='A3'?(personalPractice?'Opcional para tu objetivo personal; no bloquea Tu Ruta':input.a3RouteClosed?'Cierre de ruta registrado':modules.includes(checkpoint)?'Primer checkpoint registrado; continúa los módulos habilitados':'Primer checkpoint desde el Día 7 de A2')
       :a4QaAccess?'Acceso de prueba autorizado':radarAvailable?'Acceso respaldado por el cierre de A3':'Pendiente de cierre verificado de A3 y acceso autorizado'
     const carried=stage.id==='A3'&&personalPractice?'Puedes practicar si te resulta útil. Tu recorrido personal conserva sus propios entregables y no exige estos checkpoints.':stage.id==='A4'&&a4QaAccess?'Puedes revisar A4 durante esta prueba. Tu avance en A1, A2 y A3 conserva su estado real.':stage.carried
-    return {...stage,state,detail,carried,href:allowed?(stage.id==='A1'&&!onboardingComplete?onboardingPath:stage.href):null}
+    const reportAvailable = input.profile.a1_cerebral_completed || input.profile.a1_test_completed || input.profile.onboarding_cerebral_completed
+    return {...stage,state,detail,carried,href:allowed?(stage.id==='A1'&&!onboardingComplete&&!reportAvailable?onboardingPath:stage.href):null}
   })
   return {version:FLOW_VERSION,practicePath,onboardingPath,next,cards,completedDays,initialDays,activeHorizon,cycleCompletedDays,cycleProgress:Math.round(cycleCompletedDays/activeHorizon*100),initialProgress:Math.round(initialDays/30*100),resumeDay,checkpointPending,radarAvailable,a4QaAccess,completedStages:cards.filter(c=>c.state==='completed').length}
 }

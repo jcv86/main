@@ -53,6 +53,10 @@ on:
       - 'app/despega/a2/**'
       - 'app/despega/a3/**'
       - 'app/despega/recorrido/**'
+      - 'app/despega/mi-punto-de-partida/**'
+      - 'app/despega/conozcamonos-1/**'
+      - 'app/despega/a1-report/**'
+      - 'app/despega/conozcamonos-2/**'
       - 'app/despega/objetivo-laboral/**'
       - 'app/providers.tsx'
       - 'app/despega/settings/**'
@@ -132,7 +136,12 @@ jobs:
           node scripts/a1-browser-qa/closure-prepare.mjs
           npx tsx scripts/a1-browser-qa/closure-seed.ts
       - name: Six capture pages, real owner RLS, reload continuity and saved objective revision conflicts
-        run: node scripts/a1-browser-qa/closure-browser.mjs
+        # PDF acceptance extracts the text from the bytes printed by Chromium.
+        # Ubuntu images normally include Poppler; install it if the image changes.
+        shell: bash
+        run: |
+          if ! command -v pdftotext >/dev/null; then sudo apt-get -qq update && sudo apt-get -y install poppler-utils; fi
+          node scripts/a1-browser-qa/closure-browser.mjs
       - name: Upload only synthetic visual evidence and sanitized summary
         if: always()
         uses: actions/upload-artifact@v4

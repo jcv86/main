@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { createWriteStream, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { CLOSURE_BASE as base, CLOSURE_PORT, closureLab, closureServerEnv,
   readClosureFixtures, safeFailure } from './closure-lab.mjs'
@@ -484,6 +484,104 @@ try {
   await verifyCaseHandoff({ db, base, alpha, beta, page:await alphaContext.newPage(), other:await betaContext.newPage(), api, record, check })
   assert.deepEqual(deliveryLayout.filter(item=>item.documentWidth>item.viewport+1),[],'Delivery pages must fit both viewports')
 
+  await startPhase('c1-receipt')
+  activeStep = 'c1_submit_and_reopen'
+  const c1Context = await context()
+  try {
+    const p = await c1Context.newPage()
+    // Only the editorial text validator is substituted; no OpenAI requests for fixtures.
+    await p.route('**/api/conozcamonos/validate-response', r => r.fulfill({json:{valid:true}}))
+    await login(p,fixture.c1Pilot,'/despega/conozcamonos-1')
+    const button = name => p.getByRole('button',{name,exact:true})
+    const choose = async name => {await button(name).click();await button('Siguiente').click()}
+    await button('Otro').click()
+    await p.getByLabel('Aclara tu selección Otro').fill('Docencia por horas')
+    await button('Siguiente').click()
+    await button('3-5 años').waitFor()
+    await p.reload()
+    await choose('3-5 años')
+    for (const [question,text] of [
+      ['¿Qué es lo más desafiante en tu trabajo o carrera actualmente?', 'Necesito preparar ejemplos para una entrevista.'],
+      ['¿Cuál es tu objetivo principal para los próximos 90 días?', 'Quiero mostrar mi experiencia en docencia.'],
+    ]) {
+      const field = p.getByRole('textbox',{name:question,exact:true})
+      await field.fill(text)
+      await button('Siguiente').click()
+      await field.waitFor({state:'detached'})
+    }
+    await choose('Solo/a')
+    await choose('3-5 horas')
+    await button('Contenido escrito').click()
+    await button('Guardar y ver mi punto de partida').click()
+    await p.waitForURL('**/despega/mi-punto-de-partida')
+    await p.reload()
+    await p.getByText('Otro: Docencia por horas',{exact:true}).waitFor()
+    await p.getByText('Quiero mostrar mi experiencia en docencia.',{exact:true}).waitFor()
+    assert.equal(await p.getByRole('textbox').count(),0)
+    await p.goto(base+'/despega/recorrido')
+    await p.getByRole('link',{name:'Consultar mi ficha de C1'}).click()
+    await p.getByText('Otro: Docencia por horas',{exact:true}).waitFor()
+    const submitted = await db.query('select responses from public.canon_conozcamonos_1_responses where user_id=$1',[fixture.c1Pilot.id])
+    assert.equal(submitted.rowCount,1); assert.deepEqual(submitted.rows[0].responses['1'],['Otro: Docencia por horas'])
+    assert.equal(submitted.rows[0].responses['3'],'Necesito preparar ejemplos para una entrevista.')
+    assert.equal(submitted.rows[0].responses['4'],'Quiero mostrar mi experiencia en docencia.')
+    record('new_owner_completed_seven_c1_questions_draft_reload_receipt_and_recorrido')
+    activeStep = 'full_a1_before_and_after_c2'
+    const responses = JSON.parse(readFileSync(join(root,'fixtures.private.json'),'utf8')).ordinary
+    const saveA1 = await api(p,'POST',{responses},'/api/a1-cerebral-save')
+    assert.equal(saveA1.status,200)
+    await p.goto(base+'/despega/recorrido')
+    const reopenA1 = p.locator('[data-stage-id="A1"]').getByRole('link',{name:'Abrir A1'})
+    assert.equal(await reopenA1.getAttribute('href'),'/despega/a1-report')
+    await reopenA1.click()
+    await p.waitForURL('**/despega/a1-report')
+    const report = p.getByRole('article',{name:'Informe A1 Despega Cerebral'})
+    await report.getByText('Despega Cerebral · informe de preferencias',{exact:true}).waitFor()
+    const scores = await report.locator('[data-report-scores]').innerText()
+    const pattern = await report.getByRole('heading',{level:1}).innerText()
+    assert.equal(await report.locator('[data-report-dimension]').count(),4)
+    await p.reload(); await report.getByRole('heading',{name:'Tus cuatro dimensiones'}).waitFor()
+    await report.getByRole('button',{name:'Imprimir / guardar PDF'}).waitFor()
+    const initialGoal = 'Quiero mostrar mi experiencia en docencia.'
+    const goal = 'Preparar una entrevista para un cargo docente.'
+    const printed = async stage => {
+      // The authenticated page may depend on JS to navigate. Printing its
+      // already visible report must not depend on JS to open disclosures.
+      await p.emulateMedia({media:'print'})
+      let pdf
+      try {
+        const visibility = await p.locator('[data-dtc-report] details').evaluateAll(items => items.map(el=>getComputedStyle(el,'::details-content').contentVisibility))
+        assert.deepEqual(visibility,Array(6).fill('visible'),stage+' prints all disclosures without the print handler')
+        const paper = await p.evaluate(() => [document.documentElement,document.body].map(el=>[
+          getComputedStyle(el).colorScheme,getComputedStyle(el).backgroundColor]))
+        assert.deepEqual(paper,[['light','rgb(255, 255, 255)'],['light','rgb(255, 255, 255)']],stage+' paper')
+        pdf = await p.pdf({path:join(evidence,`a1-synthetic-${stage}.pdf`),format:'A4',preferCSSPageSize:true,printBackground:true})
+      } finally { await p.emulateMedia({media:'screen'}) }
+      const content = execFileSync('pdftotext',['-','-'],{input:pdf,encoding:'utf8'}).replace(/\s+/g,' ')
+      for (const text of ['Lo que declaraste en C1',initialGoal,'Interpretación de tus preferencias en A1','Tus cuatro dimensiones',pattern]) assert.ok(content.includes(text),`${stage}: ${text}`)
+      const ids = [...content.matchAll(/Pregunta (\d+):/g)].map(match=>Number(match[1])).sort((a,b)=>a-b)
+      assert.deepEqual(ids,Array.from({length:28},(_,i)=>i+1),`${stage}: all original choices printed once`)
+      return content
+    }
+    const earlyText = await printed('before-c2')
+    assert.ok(earlyText.includes('Tu informe de preferencias ya está disponible') && !earlyText.includes(goal))
+    const flags = await db.query('select conozcamonos_2_completed,a1_report_seen,a2_intro_seen from public.despega_user_profiles where user_id=$1',[fixture.c1Pilot.id])
+    assert.equal(flags.rowCount,1)
+    assert.ok(Object.values(flags.rows[0]).every(value=>!value),'Reading/printing cannot complete C2 or grant A2')
+    await report.getByRole('link',{name:'Continuar con Conozcámonos 2'}).click()
+    await p.getByRole('heading',{name:'Conecta tu informe con tu objetivo'}).waitFor()
+    const savedC2=await api(p,'POST',{responses:{1:goal,2:'Educación',3:'Docente de educación superior',4:['Comunicación'],5:'Menos de 5 horas',6:['Experiencia práctica'],7:['Falta de tiempo'],8:'Estructura flexible - Yo decido el ritmo'}},'/api/journey/complete-c2')
+    assert.equal(savedC2.status,200);assert.equal(savedC2.body.nextPath,'/despega/a1-report')
+    await p.goto(base+savedC2.body.nextPath)
+    await report.getByText('Despega Cerebral · con contexto de Conozcámonos 2',{exact:true}).waitFor()
+    await report.getByText(goal,{exact:true}).first().waitFor()
+    assert.equal(await report.getByRole('heading',{level:1}).innerText(),pattern)
+    assert.equal(await report.locator('[data-report-scores]').innerText(),scores)
+    await report.getByText(initialGoal,{exact:true}).first().waitFor()
+    const enrichedText = await printed('after-c2')
+    assert.ok(/objetivo declarado después en C2/i.test(enrichedText) && enrichedText.includes(goal) && !enrichedText.includes('Tu informe de preferencias ya está disponible'))
+    record('full_preferences_report_printable_without_c2_then_enriched_without_rescoring')
+  } finally { await c1Context.close() }
   assert.deepEqual(javascriptErrors,[])
   assert.equal(blockedHosts.size,0,'Real tested pages must not require any remote browser resource')
   record('no_javascript_exceptions_or_external_browser_requests')

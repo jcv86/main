@@ -8,13 +8,13 @@ import { AIAssistant } from '@/components/conozcamonos/ai-assistant'
 import { VoiceInput } from '@/components/conozcamonos/voice-input'
 import { useV1Analytics } from '@/lib/v1-analytics/use-v1-analytics'
 import { useAssessmentDraft } from '@/lib/use-assessment-draft'
+import { C1_START, isOther, OTHER_LIMIT, OTHER_PREFIX } from '@/lib/reports/c1-starting-point'
 
 type ResponseValue = string | string[]
 
 export default function Conozcamonos1Page() {
   const [currentQuestion, setCurrentQuestion] = useState(0)
   const [responses, setResponses] = useState<Record<number, ResponseValue>>({})
-  const [customResponses, setCustomResponses] = useState<Record<number, string>>({})
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [authChecked, setAuthChecked] = useState(false)
@@ -97,11 +97,12 @@ export default function Conozcamonos1Page() {
         ? responses[question.id] as string[]
         : []
       
-      if (current.includes(value)) {
+      const matches = (v: string) => value === 'Otro' ? isOther(v) : v === value
+      if (current.some(matches)) {
         // Remove if already selected
         setResponses(prev => ({ 
           ...prev, 
-          [question.id]: current.filter(v => v !== value)
+          [question.id]: current.filter(v => !matches(v))
         }))
       } else {
         // Add to selection
@@ -117,9 +118,15 @@ export default function Conozcamonos1Page() {
     setError('')
   }
 
-  const handleCustomText = (value: string) => {
-    setCustomResponses(prev => ({ ...prev, [question.id]: value }))
-  }
+  const selectedOptions = responses[question.id]
+  const customText = Array.isArray(selectedOptions)
+    ? selectedOptions.find(v => v.startsWith(OTHER_PREFIX))?.slice(OTHER_PREFIX.length) ?? '' : ''
+  const handleCustomText = (value: string) => setResponses(prev => {
+    const options = prev[question.id]
+    if (!Array.isArray(options)) return prev
+    return { ...prev, [question.id]: options.map(v => isOther(v)
+      ? value ? OTHER_PREFIX + value.slice(0, OTHER_LIMIT) : 'Otro' : v) }
+  })
 
   const isAnswered = () => {
     const response = responses[question.id]
@@ -209,7 +216,9 @@ export default function Conozcamonos1Page() {
         .insert({ user_id: user.id, responses, completed_at: new Date().toISOString() })
 
       if (dbError) throw dbError
-      await completeDraft()
+      // The canonical submission is already durable. A secondary marker must not
+      // send someone back to submit a second copy of their answers.
+      await completeDraft().catch(() => { /* the form guard also checks the saved submission */ })
       
       // Mark Conozcámonos-1 as completed in despega_user_profiles (CANONICAL FLAG)
       const { error: profileError } = await supabase
@@ -224,10 +233,9 @@ export default function Conozcamonos1Page() {
         console.error('[v0] Error updating profile completion:', profileError)
         // Continue anyway - the assessment was saved
       }
-      console.log('[v0] [CANONICAL] C1 completed, redirecting to A1 intro')
-      console.log('[v0] User context capture complete → Next: Descubrir cómo funcionas (A1 Cerebral)')
       trackEvent('c1_completed')
-      router.push('/despega/a1-cerebral-intro')
+      router.replace(C1_START)
+      router.refresh()
     } catch (err) {
       console.error('[v0] Error:', err)
       trackEvent('c1_error_save', { errorType: 'save_failed' })
@@ -267,13 +275,13 @@ export default function Conozcamonos1Page() {
             borderRadius: '2px'
           }}
         >
-          <h2 className="text-2xl text-muted/90 dark:text-white mb-6" style={{ fontWeight: 500 }}>{question.question}</h2>
+          <h2 id={`c1-question-${question.id}`} className="text-2xl text-muted/90 dark:text-white mb-6" style={{ fontWeight: 500 }}>{question.question}</h2>
 
           {question.type === 'select' && (
             <div className="space-y-3">
               {question.options?.map((option) => {
                 const isSelected = Array.isArray(responses[question.id]) 
-                  ? (responses[question.id] as string[]).includes(option)
+                  ? (responses[question.id] as string[]).some(v => option === 'Otro' ? isOther(v) : v === option)
                   : false
                   
                 return (
@@ -294,7 +302,9 @@ export default function Conozcamonos1Page() {
                     {option === 'Otro' && isSelected && (
                       <div className="space-y-3 p-3 bg-muted/5 dark:bg-background rounded-[28px] border border-muted/20 dark:border-card">
                         <textarea
-                          value={customResponses[question.id] || ''}
+                          value={customText}
+                          maxLength={OTHER_LIMIT}
+                          aria-label="Aclara tu selección Otro"
                           onChange={(e) => handleCustomText(e.target.value)}
                           placeholder="Especifica tu respuesta..."
                           className="w-full p-3 bg-background border border-border rounded-lg text-foreground text-sm"
@@ -304,7 +314,7 @@ export default function Conozcamonos1Page() {
                         <div className="flex gap-2 items-center flex-wrap">
                           <VoiceInput
                             onTranscript={(text) => {
-                              const current = customResponses[question.id] || ''
+                              const current = customText
                               handleCustomText(current + (current ? ' ' : '') + text)
                             }}
                             isDisabled={loading || validating}
@@ -316,7 +326,7 @@ export default function Conozcamonos1Page() {
                         
                         <AIAssistant
                           question={question.question}
-                          currentResponse={customResponses[question.id] || ''}
+                          currentResponse={customText}
                           onUseSuggestion={(suggestion) => {
                             handleCustomText(suggestion)
                           }}
@@ -336,6 +346,9 @@ export default function Conozcamonos1Page() {
             <div className="space-y-3">
               <div className="flex gap-2">
                 <textarea
+                  key={question.id}
+                  aria-labelledby={`c1-question-${question.id}`}
+                  disabled={validating || savingDraft || loading}
                   value={responses[question.id] || ''}
                   onChange={(e) => handleAnswer(e.target.value)}
                   className="flex-1 p-4 bg-background border border-border text-foreground"
@@ -385,7 +398,7 @@ export default function Conozcamonos1Page() {
               borderRadius: '20px'
             }}
           >
-            {validating ? 'Validando...' : loading || savingDraft ? 'Guardando...' : isLastQuestion ? 'Continuar' : 'Siguiente'}
+            {validating ? 'Validando...' : loading || savingDraft ? 'Guardando...' : isLastQuestion ? 'Guardar y ver mi punto de partida' : 'Siguiente'}
           </Button>
         </div>
       </div>

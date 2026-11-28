@@ -7,6 +7,10 @@ const ready:OnboardingFlags={onboarding_conozcamonos_1_completed:true,a1_cerebra
 const base:FlowInput={profile:ready,access:{a1:true,a2:true,a3:false,a4:false},currentModule:'A2',highestA2DayUnlocked:1,completedA2Days:[],completedA3Modules:[],a3RouteClosed:false}
 check('canonical sequence puts C2 before the report and intro',()=>{const p:OnboardingFlags={};const keys=['onboarding_conozcamonos_1_completed','a1_cerebral_intro_seen','a1_cerebral_completed','conozcamonos_2_completed','a1_report_seen','a2_intro_seen'] as const;assert.equal(canonicalOnboardingPath(p),ONBOARDING_PATHS[0]);keys.forEach((key,i)=>{p[key]=true;assert.equal(canonicalOnboardingPath(p),ONBOARDING_PATHS[i+1])})})
 check('legacy completed assessment is not a reviewed report',()=>{assert.equal(canonicalOnboardingPath({onboarding_completed:true,a1_cerebral_intro_seen:true,a1_test_completed:true,conozcamonos_2_completed:true}),'/despega/a1-report')})
+check('C2 is next for planning; the A1 stage still opens the saved report immediately',()=>{
+ const f=buildJourneyFlow({...base,profile:{...ready,conozcamonos_2_completed:false,a1_report_seen:false,a1_results_saved:false,a2_intro_seen:false},access:{a1:true,a2:false,a3:false,a4:false}})
+ assert.equal(f.next.href,'/despega/conozcamonos-2');assert.equal(f.cards.find(c=>c.id==='A1')?.href,'/despega/a1-report');assert.equal(f.cards.find(c=>c.id==='A2')?.href,null)
+})
 check('C2 first even with stale report/intro flags',()=>assert.equal(canonicalOnboardingPath({...ready,conozcamonos_2_completed:false}),'/despega/conozcamonos-2'))
 check('unlocked days are not counted as completed',()=>{const f=buildJourneyFlow({...base,highestA2DayUnlocked:30});assert.equal(f.initialDays,0);assert.equal(f.initialProgress,0);assert.equal(f.resumeDay,1)})
 check('unique valid evidence only',()=>{const f=buildJourneyFlow({...base,highestA2DayUnlocked:6,completedA2Days:[1,2,2,4,0,91,2.5,'3',null]});assert.deepEqual(f.completedDays,[1,2,4]);assert.equal(f.resumeDay,3);assert.equal(f.initialDays,3)})

@@ -35,6 +35,12 @@
   }
   .document :where(h1, h2, h3, dt) { break-after: avoid; }
   .document :where(p, li, dd) { orphans: 3; widows: 3; }
+  /* Native closed disclosures can reach the print engine before hydration.
+     Print their existing contents, without changing the interactive open state. */
+  .document details::details-content {
+    display: block !important;
+    content-visibility: visible !important;
+  }
   .document [data-report-card] {
     background: white !important;
     background-image: none !important;

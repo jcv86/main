@@ -16,7 +16,7 @@ export function A1IndividualSection({ value, editRevision }: { value: Individual
         <dl className="mt-4 grid gap-4 sm:grid-cols-2">{[
           ['Situación', value.context.situation], ['Experiencia declarada', value.context.experience],
           ['Desafío actual', value.context.challenge], ['Objetivo inicial', value.context.originalGoal],
-          ['Objetivo más reciente', value.context.goal], ['Rol objetivo declarado', value.context.targetRole],
+          ['Objetivo declarado después en C2', value.context.posteriorGoal], ['Rol objetivo declarado', value.context.targetRole],
         ].map(([label, text]) => <div key={label}><dt className="text-xs font-semibold uppercase tracking-wider text-slate-400">{label}</dt><dd className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-200">{text || 'No informado'}</dd></div>)}</dl>
         {!!value.context.notes.length && <div className="mt-4 space-y-2 border-t border-slate-700 pt-4">{value.context.notes.map((note) => <p key={note} className="text-xs leading-relaxed text-slate-400">{note}</p>)}</div>}
       </div>

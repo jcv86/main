@@ -2,8 +2,13 @@
 export function ReportPrintStyles() {
   return <style>{`
     @media print {
-      @page { size: A4; margin: 14mm; }
-      body:has([data-dtc-report]) { background: white !important; color: #0f172a !important; }
+      @page { size: A4; margin: 14mm; background: white; }
+      /* The dark app paints html as well as body. Reset the page canvas and
+         the shell around the report, not only its individual white cards. */
+      html:has([data-dtc-report]), body:has([data-dtc-report]),
+      body :where(div, main):has([data-dtc-report]) {
+        color-scheme: light !important; background: white !important; color: #0f172a !important;
+      }
       body:has([data-dtc-report]) :is(header, nav, aside, footer, [role="dialog"]):not([data-dtc-report] *) {
         display: none !important;
       }

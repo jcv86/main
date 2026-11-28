@@ -55,7 +55,7 @@ export function buildIndividualUnderstanding(input: UnderstandingInput) {
     selections: Object.fromEntries(KEYS.map((key) => [key, { more: items.filter((item) => item.more.dimension === key).length, less: items.filter((item) => item.less.dimension === key).length }])),
     context: {
       situation: answerText(c1['1']), experience: answerText(c1['2']), challenge: answerText(c1['3']),
-      originalGoal: answerText(c1['4']), goal: answerText(c2['1']) || answerText(c1['4']), targetRole: answerText(c2['3']), notes: contextNotes,
+      originalGoal: answerText(c1['4']), posteriorGoal: answerText(c2['1']), goal: answerText(c2['1']) || answerText(c1['4']), targetRole: answerText(c2['3']), notes: contextNotes,
     },
     clarificationState, answers, clarificationStatements: clarificationStatements(answers, questions),
     clarificationSavedAt: answers && typeof envelope.savedAt === 'string' ? envelope.savedAt : null,

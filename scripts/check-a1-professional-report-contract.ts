@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { buildA1ProfessionalReport, discNetScoreToIntensity } from '../lib/reports/a1-professional-report'
+import { startingPoint, OTHER_PREFIX, OTHER_LIMIT } from '../lib/reports/c1-starting-point'
+import { validateAssessmentDraft } from '../lib/assessment-drafts'
 
 assert.equal(discNetScoreToIntensity(-28), 0)
 assert.equal(discNetScoreToIntensity(0), 50)
@@ -23,6 +25,19 @@ assert.equal(report.secondary, 'S')
 assert.equal(report.generatedAt, '2026-08-29T13:00:00.000Z')
 assert.deepEqual(report.intensities, { D: 75, I: 25, S: 52, C: 48 })
 assert.equal(report.context.objective90Days, 'Objetivo final a 90 días')
+assert.deepEqual(report.initialC1, { challenge: 'Desafío observable', objective: 'Objetivo inicial' })
+assert.equal(buildA1ProfessionalReport({rawScores:{},c2Responses:{'1':'Solo C2'}}).initialC1.objective,'')
+const declaration = {'1':['Independiente/Freelancer', OTHER_PREFIX + 'Docencia por horas'],'3':'Mi texto\ncon matices','4':null,'8':'Campo no reconocido'}
+const receipt = startingPoint(declaration)
+assert.equal(receipt.length, 7)
+assert.deepEqual(receipt[0].answers, declaration['1'])
+assert.deepEqual(receipt[2].answers, [declaration['3']])
+assert.deepEqual(receipt[3].answers, [])
+assert.ok(startingPoint(null).every(item => item.answers.length === 0))
+const acceptsDraft = (id: string, value: string) => validateAssessmentDraft('c1', {schemaVersion:1,currentQuestion:0,answers:{[id]:[value]}}).valid
+assert.ok(acceptsDraft('1', OTHER_PREFIX + 'Docencia por horas'))
+assert.ok(!acceptsDraft('2', OTHER_PREFIX + 'Sin opción Otro'))
+assert.ok(!acceptsDraft('5', OTHER_PREFIX + 'x'.repeat(OTHER_LIMIT+1)))
 assert.deepEqual(report.context.targetSkills, ['Liderazgo', 'Comunicación'])
 assert.deepEqual(report.context.barriers, ['Falta de tiempo'])
 assert.equal(report.answeredContextItems, 8)
@@ -65,6 +80,19 @@ assert.equal(legacy.primary, 'D')
 assert.equal(legacy.secondary, 'I')
 
 const source = readFileSync(join(process.cwd(), 'app/despega/a1-report/layout.tsx'), 'utf8')
-assert.match(source, /if \(report\.reviewable\) \{\s+await recordJourneyTransition\(journey\.user\.id, 'a1_report'\)/)
-assert.ok(source.includes('<A1CanonicalReport report={report} />'))
+assert.ok(source.includes('if (report.reviewable && report.hasC2Context)'))
+assert.ok(source.includes('<A1CanonicalReport report={report} routeReady={routeReady} />'))
+const assessment = {rawScores:{D:14,I:-14,S:1,C:-1},c1Responses:{'4':'Objetivo original'},editRevision:'editable'}
+const beforeC2 = buildA1ProfessionalReport(assessment)
+const afterC2 = buildA1ProfessionalReport({...assessment,c2CompletedAt:'2026-08-29T12:00:00Z',c2Responses:{'1':'Objetivo posterior'}})
+assert.equal(beforeC2.hasC2Context,false)
+assert.equal(beforeC2.clarificationEditRevision,null)
+assert.equal(afterC2.hasC2Context,true)
+assert.equal(afterC2.clarificationEditRevision,'editable')
+assert.equal(afterC2.understanding.context.posteriorGoal,'Objetivo posterior')
+assert.equal(afterC2.initialC1.objective,beforeC2.initialC1.objective)
+assert.deepEqual(afterC2.dimensions,beforeC2.dimensions)
+assert.equal(afterC2.combinationName,beforeC2.combinationName)
+assert.deepEqual(afterC2.understanding.pattern,beforeC2.understanding.pattern)
+assert.equal(buildA1ProfessionalReport({...assessment,c2Responses:{'_a1_understanding_v1':{},'1':' '}}).hasC2Context,false)
 console.log('DTC A1 professional report contract: PASS (populated, partial, invalid, empty, tied, legacy, provenance; v2 reviewability)')

@@ -155,7 +155,7 @@ check('server boundary has ownership, concurrency and verified session checks', 
   assert.ok(!route.includes('body.user'))
   const layout = readFileSync('app/despega/a1-report/layout.tsx', 'utf8')
   assert.ok(layout.includes('loadA1ReportBundle(journey.user.id)'))
-  assert.match(layout, /if \(report\.reviewable\) \{\s+await recordJourneyTransition/)
+  assert.match(layout, /if \(report\.reviewable && report\.hasC2Context\)[\s\S]+await recordJourneyTransition/)
 })
 
 async function httpTests() {
