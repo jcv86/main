@@ -40,6 +40,7 @@ export default function Footer() {
             <div>
               <h4 className="font-semibold mb-4 text-sm">Producto</h4>
               <ul className="space-y-2 text-sm">
+                <li><Link href="/instalar" className="inline-flex min-h-11 items-center underline">Instalar DTC</Link></li>
                 <li><Link href="/como-funciona" className="text-foreground/60 hover:text-foreground transition">Cómo Funciona</Link></li>
                 <li><Link href="/despega/a1-cerebral-intro" className="text-foreground/60 hover:text-foreground transition">A1 · Despega Cerebral</Link></li>
                 <li><Link href="/despega/a2" className="text-foreground/60 hover:text-foreground transition">A2 · Tu Ruta</Link></li>

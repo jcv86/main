@@ -9,6 +9,7 @@ import { Analytics } from "@vercel/analytics/next"
 import { SpeedInsights } from "@vercel/speed-insights/next"
 import { validateEnvironment } from "@/lib/env-validation"
 import LLMOOptimizedFooter from "@/components/footer"
+import { PwaProvider } from "@/components/pwa/install"
 
 // Validate environment on startup (skip for test routes)
 if (typeof window === "undefined" && !process.env.SKIP_ENV_VALIDATION) {
@@ -116,17 +117,16 @@ export default function RootLayout({
     <html lang="es-CL" suppressHydrationWarning className={`${montserrat.variable} bg-background`}>
       <head>
         <link rel="icon" href="/favicon.ico" sizes="any" />
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-        <link rel="manifest" href="/manifest.json" />
+        <link rel="apple-touch-icon" sizes="180x180" href="/pwa/dtc-180.png" />
         <meta name="theme-color" content="#080B14" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
       </head>
       <body className="font-sans">
-        <Providers>
+        <Providers><PwaProvider>
           {children}
           <LLMOOptimizedFooter />
-        </Providers>
+        </PwaProvider></Providers>
         <Analytics />
         <SpeedInsights />
 
