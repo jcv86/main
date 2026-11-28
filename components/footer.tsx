@@ -1,11 +1,13 @@
 'use client'
 
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { Mail, MessageCircle, Linkedin, Twitter } from 'lucide-react'
 import { ContactFormModal } from './contact-form-modal'
 
 export default function Footer() {
+  const pathname = usePathname()
   const [currentYear, setCurrentYear] = useState(new Date().getFullYear())
   const [lastUpdate, setLastUpdate] = useState('')
   const [contactOpen, setContactOpen] = useState(false)
@@ -14,6 +16,8 @@ export default function Footer() {
     setCurrentYear(new Date().getFullYear())
     setLastUpdate(new Date().toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric' }))
   }, [])
+
+  if (pathname === '/despega' || pathname?.startsWith('/despega/')) return null
 
   // Contact information
   const contactEmail = 'info@despegatucarrera.com'
