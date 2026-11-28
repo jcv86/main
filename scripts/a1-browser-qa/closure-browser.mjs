@@ -11,6 +11,7 @@ import { verifyEarlyObjective, verifySavedObjective } from './closure-objective.
 import { captureUiJsonResponse } from './closure-response.mjs'
 import { choiceControlLayout } from './closure-control-layout.mjs'
 import { verifyCaseHandoff } from './closure-case-handoff.mjs'
+import { checkSection } from './section-layout.mjs'
 
 const { root, app, repo, status, evidence } = closureLab()
 const fixture = readClosureFixtures(root)
@@ -28,6 +29,7 @@ const beta = fixture.users.find(user => user.label === 'closure-beta')
 assert.ok(alpha && beta)
 const steps = [], accessibility = [], layoutDiagnostics = [], javascriptErrors = [], phaseRequestCounts = [], blockedHosts = new Set()
 const captures = new Map(), secrets = [fixture.password, status.ANON_KEY, status.SERVICE_ROLE_KEY, status.DB_URL]
+const deliveryLayout = []
 let browser, server, serverLog, phase = 'setup', activeStep = 'setup', apiRequests = 0
 let alphaContext, betaContext
 const record = name => { steps.push({ name, status: 'PASS' }); console.log(`Closure acceptance: ${name}: PASS`) }
@@ -452,8 +454,35 @@ try {
   await verifyEarlyObjective({ page:earlyPage, base, api, db, user:beta, visual, record })
 
   await startPhase('case-handoff')
+  activeStep = 'a4_saved_objective_search_layout'
+  const sectionPage = await alphaContext.newPage()
+  const check = (page, name) => checkSection(page,name,evidence,record,deliveryLayout)
+  await sectionPage.goto(base+'/despega/a4/job-matching')
+  await sectionPage.getByRole('button',{name:'Editar mi objetivo',exact:true}).click()
+  await sectionPage.getByRole('button',{name:'Limpiar filtros',exact:true}).click()
+  await sectionPage.getByRole('button',{name:'Ver ofertas',exact:true}).click()
+  const suitable=sectionPage.getByRole('link',{name:/Ver oferta original de Gerente de riesgo/})
+  const unrelated=sectionPage.getByRole('link',{name:/Ver oferta original de Prevencionista de riesgos/})
+  await suitable.waitFor()
+  await unrelated.waitFor()
+  await check(sectionPage,'a4-search')
+  await sectionPage.getByLabel('Sé qué trabajo busco',{exact:true}).check()
+  await sectionPage.locator('#opportunity-role').fill('Gerente de riesgo')
+  await sectionPage.getByRole('button',{name:'Agregar',exact:true}).click()
+  await sectionPage.getByRole('button',{name:'Guardar mi objetivo',exact:true}).click()
+  await sectionPage.getByText(/Tu objetivo quedó guardado/).waitFor()
+  await sectionPage.reload()
+  await sectionPage.getByRole('heading',{name:'Resultados de mi búsqueda guardada'}).waitFor()
+  assert.equal(await sectionPage.getByRole('button',{name:'Mi búsqueda guardada',exact:true}).getAttribute('aria-pressed'),'true')
+  await suitable.waitFor()
+  assert.equal(await unrelated.count(),0)
+  assert.equal(await sectionPage.getByText(/Sin objetivo declarado registrado/).count(),0)
+  await check(sectionPage,'a4-saved-results')
+  record('saved_radar_after_reload_shows_matching_job_without_occupational_risk_prevention')
+  await startPhase('resume-offer')
   activeStep = 'case_handoff'
-  await verifyCaseHandoff({ db, base, alpha, beta, page:await alphaContext.newPage(), other:await betaContext.newPage(), api, record })
+  await verifyCaseHandoff({ db, base, alpha, beta, page:await alphaContext.newPage(), other:await betaContext.newPage(), api, record, check })
+  assert.deepEqual(deliveryLayout.filter(item=>item.documentWidth>item.viewport+1),[],'Delivery pages must fit both viewports')
 
   assert.deepEqual(javascriptErrors,[])
   assert.equal(blockedHosts.size,0,'Real tested pages must not require any remote browser resource')
@@ -469,7 +498,7 @@ try {
   await db.end()
   writeFileSync(join(evidence,'closure-results.json'),JSON.stringify({
     commit:process.env.A1_SOURCE_COMMIT,scope:'real local Auth/JWT/RLS and unmodified application pages/layout/contexts/APIs',
-    steps,accessibility,layoutDiagnostics,javascriptErrors,phaseRequestCounts,blockedExternalHosts:[...blockedHosts],
+    steps,accessibility,layoutDiagnostics,deliveryLayout,javascriptErrors,phaseRequestCounts,blockedExternalHosts:[...blockedHosts],
     viewportWidths:[390,1440],captureVersion:fixture.instrumentVersion,
     outcomeEvaluation:'not_evaluated; no generated scores, confidence or snapshots',
     fixtureMilestones:'A2 day 30 and A3 route closure were seeded, not completed by these tests',

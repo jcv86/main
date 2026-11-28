@@ -41,6 +41,24 @@ async function main() {
       await db.query(readFileSync(join(repo, 'supabase/migrations', name), 'utf8'))
     }
     const objectiveWriterCompatibility = await verifyObjectiveWriterCompatibility(db, previous.users[0].id, previous.users[1].id)
+    // Public-catalog shape in this disposable test DB only. These synthetic jobs
+    // are rendered through the real inventory reader, classifier and access guard.
+    await db.query(`
+      create table public.a4_verified_opportunities(
+        source text, source_id text, original_url text, title text, normalized_title text,
+        category_key text, category_label text, company text, location text, region text,
+        work_mode text, published_at text, expires_at text, verification_status text,
+        last_verified_at timestamptz, description text, requirements text[], skills text[],
+        primary key(source,source_id));
+      alter table public.a4_verified_opportunities enable row level security;
+      revoke all on public.a4_verified_opportunities from public,anon,authenticated;
+      grant select on public.a4_verified_opportunities to service_role;
+      insert into public.a4_verified_opportunities
+        (source,source_id,original_url,title,company,location,verification_status,last_verified_at)
+      select 'chiletrabajos',id,'https://www.chiletrabajos.cl/trabajo/'||id,title,
+        'Empresa sintética QA','Santiago','verified_active',now() from
+        (values ('9999901','Gerente de riesgo'),('9999902','Prevencionista de riesgos')) as test(id,title);
+    `)
     writeFileSync(join(evidence, 'objective-writer-compatibility.json'), JSON.stringify(objectiveWriterCompatibility, null, 2))
     console.log(`Objective writer compatibility: ${objectiveWriterCompatibility.casesPassed} real SQL cases passed; all test writes rolled back.`)
 

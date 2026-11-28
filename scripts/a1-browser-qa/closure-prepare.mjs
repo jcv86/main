@@ -32,6 +32,11 @@ for (const path of [
   'lib/outcomes/response-capture.ts', 'lib/outcomes/response-history.ts',
   'app/despega/recorrido/page.tsx',
   'app/despega/a4-documents/page.tsx',
+  'app/despega/a2/[day]/layout.tsx', 'app/despega/a2/[day]/page.tsx',
+  'app/api/a2/day-state/[day]/route.ts',
+  'app/despega/a3/job-decoder/page.tsx', 'app/api/a3/module-context/job-decoder/route.ts',
+  'app/despega/a3/cv-builder-studio/page.tsx', 'app/api/a3/module-context/cv-builder-studio/route.ts',
+  'app/despega/a4/layout.tsx', 'app/despega/a4/job-matching/page.tsx',
   'app/despega/a1-cerebral-intro/page.tsx', 'app/despega/a1-cerebral-intro/layout.tsx',
   'app/despega/a2/layout.tsx', 'app/despega/a2/page.tsx',
   'app/despega/a2/intro/layout.tsx', 'app/despega/a2/intro/page.tsx',
@@ -50,7 +55,7 @@ for (const path of [
   'app/api/a3/user-progress/route.ts', 'app/api/v1-analytics/route.ts',
   'app/api/gamification/global/route.ts', 'app/api/auth/signout/route.ts',
   'app/api/a4/search-intents/route.ts',
-  'app/api/a4/opportunities/catalog/route.ts', 'app/api/career/objective/route.ts',
+  'app/api/a4/opportunities/catalog/route.ts', 'app/api/a4/opportunities/for-me/route.ts', 'app/api/career/objective/route.ts',
 ]) copy(path)
 for (const stage of ['a1', 'a2', 'a3']) {
   for (const role of ['baseline', 'follow-up']) copy(`app/despega/${stage}-outcome-${role}/page.tsx`)
