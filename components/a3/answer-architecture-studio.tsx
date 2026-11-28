@@ -334,7 +334,7 @@ export function AnswerArchitectureStudio() {
 
         {!draftReady && <div className="space-y-3"><p role="status" className="text-sm text-slate-300">{draftError || 'Recuperando tus respuestas en este dispositivo…'}</p>{draftError && <Button variant="outline" onClick={retryDraft}>Volver a intentar</Button>}</div>}
         {draftReady && draftError && <p role="status" className="text-sm text-amber-200">{draftError}</p>}
-        <fieldset disabled={submitting || !draftReady} className="grid min-w-0 gap-5 supports-[container-type:inline-size]:[@container(min-width:60rem)]:grid-cols-[minmax(0,1fr)_18rem]">
+        <fieldset disabled={submitting || !draftReady} className="grid min-w-0 gap-5">
           <legend className="sr-only">Editor de respuestas</legend>
           <div className="min-w-0 space-y-5">
             <Card id="mensaje-profesional" className="scroll-mt-24 rounded-xl border-white/10 bg-white/[0.03] p-4 sm:p-6">
@@ -345,7 +345,7 @@ export function AnswerArchitectureStudio() {
                   <p className="text-sm text-white/50">Abre con identidad, foco y motivación específica.</p>
                 </div>
               </div>
-              <div className="space-y-6">
+              <div className="grid min-w-0 gap-5 [@container(min-width:50rem)]:grid-cols-2">
                 <TextAreaField
                   label="Autopresentación"
                   description="Quién eres profesionalmente, qué haces bien y qué buscas en esta oportunidad."
@@ -371,7 +371,7 @@ export function AnswerArchitectureStudio() {
                   <p className="text-sm text-white/50">Respalda fortalezas y desafíos con hechos observables.</p>
                 </div>
               </div>
-              <div className="space-y-6">
+              <div className="grid min-w-0 gap-5 [@container(min-width:50rem)]:grid-cols-2">
                 <TextAreaField
                   label="Fortaleza con evidencia"
                   description="Nombra una fortaleza relevante, muestra dónde la aplicaste y qué resultado produjo."
@@ -379,7 +379,7 @@ export function AnswerArchitectureStudio() {
                   onChange={(value) => update('strengthEvidence', value)}
                   placeholder="Mi principal fortaleza es... Por ejemplo... El resultado fue..."
                 />
-                <div id="practica-star" className="scroll-mt-24 space-y-2">
+                <div id="practica-star" className="scroll-mt-24 space-y-2 [@container(min-width:50rem)]:row-span-2">
                 {practiceQuestion && <p className="rounded-lg bg-cyan-400/10 p-3 text-sm text-cyan-100"><strong>Pregunta de práctica:</strong> {practiceQuestion}</p>}
                 <TextAreaField
                   label="Historia de desafío STAR"
@@ -445,7 +445,7 @@ export function AnswerArchitectureStudio() {
                 </div>
               )}
 
-              <div className="space-y-6">
+              <div className="grid min-w-0 gap-5 [@container(min-width:60rem)]:grid-cols-3">
                 <TextAreaField
                   label="Versión de 30 segundos"
                   description="Titular profesional, fortaleza y objetivo. Debe ser la versión más breve."
@@ -472,7 +472,7 @@ export function AnswerArchitectureStudio() {
             </Card>
           </div>
 
-          <div className="min-w-0 space-y-4 self-start">
+          <div className="min-w-0 space-y-4">
             <Card className="rounded-[2px] border-white/10 bg-white/[0.04] p-5">
               <div className="flex items-center justify-between">
                 <div>
