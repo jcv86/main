@@ -6,6 +6,7 @@ import {
 } from './report-evidence'
 import { answerText, answerList } from '@/lib/a1/individual-evidence'
 import { buildIndividualUnderstanding, type IndividualUnderstanding } from '@/lib/a1/individual-understanding'
+import { hasC2Answers } from './c2-context'
 
 export type { A1DiscDimension } from './report-evidence'
 
@@ -25,6 +26,7 @@ export interface A1ProfessionalReportInput {
 }
 
 export interface A1ProfessionalReport {
+  hasC2Context: boolean
   initialC1: { challenge: string; objective: string }
   assessmentDate: string | null
   generatedAt: string
@@ -114,7 +116,8 @@ export function buildA1ProfessionalReport(input: A1ProfessionalReportInput): A1P
     patternSource, scoreEvidence,
     questionCount: DISC_TEST_QUESTIONS.length,
     understanding,
-    clarificationEditRevision: input.editRevision || null,
+    hasC2Context: hasC2Answers(c2),
+    clarificationEditRevision: c2CompletedAt && hasC2Answers(c2) ? input.editRevision || null : null,
     provenance: {
       c1CompletedAt, c2CompletedAt,
       latestDatedSource: latestReportTimestamp([assessmentDate, c1CompletedAt, c2CompletedAt, understanding.clarificationSavedAt]),

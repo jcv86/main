@@ -372,7 +372,7 @@ export default function A1CerebralPage() {
               borderRadius: '20px',
             }}
           >
-            {loading || savingDraft ? 'Guardando...' : isLast ? 'Guardar y continuar' : 'Siguiente →'}
+            {loading || savingDraft ? 'Guardando...' : isLast ? 'Guardar y ver mi informe' : 'Siguiente →'}
           </Button>
         </div>
       </PageStack>

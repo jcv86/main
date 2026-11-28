@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { ArrowLeft, ArrowRight, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -126,7 +127,7 @@ export default function Conozcamonos2Page() {
         )
       }
 
-      router.push(payload.nextPath)
+      router.replace(payload.nextPath)
       router.refresh()
     } catch (completionError) {
       console.error('[v0] C2 completion error:', completionError)
@@ -148,12 +149,13 @@ export default function Conozcamonos2Page() {
             A1 · Conozcámonos 2
           </p>
           <h1 className="text-4xl font-semibold md:text-6xl">
-            Completa el contexto de tu diagnóstico
+            Conecta tu informe con tu objetivo
           </h1>
           <p className="mx-auto max-w-2xl text-lg text-white/65">
-            Tu perfil cerebral explica cómo funcionas. Estas respuestas agregan tu
-            situación, objetivo y evidencia para construir el informe completo de A1.
+            Tu informe de Despega Cerebral ya está disponible. Añade tu situación, objetivo y evidencia
+            para orientar Tu Ruta, sin modificar tus respuestas ni los puntajes del cuestionario.
           </p>
+          <Link href="/despega/a1-report" prefetch={false} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center underline">Ver mi informe de Despega Cerebral en otra pestaña</Link>
           <Progress value={progress} className="h-3" indicatorColor="rgb(90, 90, 150)" />
           <p className="text-xs text-white/50">
             {completedCount} de {CONOZCAMONOS_2_QUESTIONS.length} respuestas completas
@@ -288,7 +290,7 @@ export default function Conozcamonos2Page() {
             className="min-w-48 bg-indigo-600 text-white hover:bg-indigo-500"
           >
             {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {step === 'paso1' ? 'Continuar' : 'Generar informe A1'}
+            {step === 'paso1' ? 'Continuar' : 'Guardar contexto y volver a mi informe'}
             {!submitting && <ArrowRight className="ml-2 h-4 w-4" />}
           </Button>
         </footer>

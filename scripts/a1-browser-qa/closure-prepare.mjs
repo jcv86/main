@@ -33,6 +33,8 @@ for (const path of [
   'app/despega/recorrido/page.tsx',
   'app/despega/conozcamonos-1/page.tsx', 'app/despega/conozcamonos-1/layout.tsx',
   'app/despega/mi-punto-de-partida/page.tsx', 'app/api/assessments/drafts/[assessmentType]/route.ts',
+  'app/despega/a1-report/layout.tsx', 'app/despega/a1-report/page.tsx',
+  'app/despega/conozcamonos-2/page.tsx','app/despega/conozcamonos-2/layout.tsx','app/api/journey/complete-c2/route.ts',
   'app/despega/a4-documents/page.tsx',
   'app/despega/a2/[day]/layout.tsx', 'app/despega/a2/[day]/page.tsx',
   'app/api/a2/day-state/[day]/route.ts',

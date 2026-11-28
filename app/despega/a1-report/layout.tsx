@@ -17,20 +17,21 @@ export const metadata: Metadata = {
 export default async function A1ReportLayout({ children: _children }: { children: React.ReactNode }) {
   const journey = await getJourneyForCurrentUser()
   if (!journey) redirect('/auth/signin?next=/despega/a1-report')
-  await repairLegacyC2Completion(journey.user.id)
-  const admin = createAdminClient()
-  const [profileResult, bundle] = await Promise.all([
-    admin.from('despega_user_profiles').select('conozcamonos_2_completed,a2_route_generated').eq('user_id', journey.user.id).maybeSingle(),
-    loadA1ReportBundle(journey.user.id),
-  ])
-  if (profileResult.error) throw new Error('No pudimos verificar tu recorrido.')
+  const bundle = await loadA1ReportBundle(journey.user.id)
   if (!bundle) redirect('/despega/a1-cerebral')
-  const profile = profileResult.data
-  if (!(profile?.conozcamonos_2_completed || profile?.a2_route_generated) || !bundle.c2?.responses) redirect('/despega/conozcamonos-2')
   const report = bundle.report
-  // Reviewing an honestly ambiguous profile is valid. Invalid/mismatched evidence is not.
-  if (report.reviewable) {
-    await recordJourneyTransition(journey.user.id, 'a1_report')
+  // Reading the full preferences report is independent from completing C2 or unlocking A2.
+  let routeReady = false
+  if (report.reviewable && report.hasC2Context) {
+    const admin = createAdminClient()
+    const { data: profile, error } = await admin.from('despega_user_profiles')
+      .select('conozcamonos_2_completed,a2_route_generated').eq('user_id', journey.user.id).maybeSingle()
+    if (error) throw new Error('No pudimos verificar tu recorrido.')
+    if (profile?.conozcamonos_2_completed || profile?.a2_route_generated) {
+      if (!profile.conozcamonos_2_completed) await repairLegacyC2Completion(journey.user.id)
+      await recordJourneyTransition(journey.user.id, 'a1_report')
+      routeReady = true
+    }
   }
-  return <A1CanonicalReport report={report} />
+  return <A1CanonicalReport report={report} routeReady={routeReady} />
 }

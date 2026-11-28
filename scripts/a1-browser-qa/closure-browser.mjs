@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { createWriteStream, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { CLOSURE_BASE as base, CLOSURE_PORT, closureLab, closureServerEnv,
   readClosureFixtures, safeFailure } from './closure-lab.mjs'
@@ -519,6 +519,36 @@ try {
     const submitted = await db.query('select responses from public.canon_conozcamonos_1_responses where user_id=$1',[fixture.c1Pilot.id])
     assert.equal(submitted.rowCount,1); assert.deepEqual(submitted.rows[0].responses['1'],['Otro: Docencia por horas'])
     record('new_owner_completed_seven_c1_questions_draft_reload_receipt_and_recorrido')
+    activeStep = 'full_a1_before_and_after_c2'
+    const responses = JSON.parse(readFileSync(join(root,'fixtures.private.json'),'utf8')).ordinary
+    const saveA1 = await api(p,'POST',{responses},'/api/a1-cerebral-save')
+    assert.equal(saveA1.status,200)
+    await p.goto(base+'/despega/a1-report')
+    const report = p.getByRole('article',{name:'Informe A1 Despega Cerebral'})
+    await report.getByText('Despega Cerebral · informe de preferencias',{exact:true}).waitFor()
+    const scores = await report.locator('[data-report-scores]').innerText()
+    const pattern = await report.getByRole('heading',{level:1}).innerText()
+    assert.equal(await report.locator('[data-report-dimension]').count(),4)
+    await p.reload(); await report.getByRole('heading',{name:'Tus cuatro dimensiones'}).waitFor()
+    await report.getByRole('button',{name:'Imprimir / guardar PDF'}).waitFor()
+    const pdf = await p.pdf({format:'A4',preferCSSPageSize:true})
+    const pdfText = execFileSync('pdftotext',['-','-'],{input:pdf,encoding:'utf8'}).replace(/\s+/g,' ')
+    for(const text of ['Tus cuatro dimensiones','Tu contexto posterior','Tu informe de preferencias ya está disponible']) assert.ok(pdfText.includes(text),text)
+    const flags = await db.query('select conozcamonos_2_completed,a1_report_seen,a2_intro_seen from public.despega_user_profiles where user_id=$1',[fixture.c1Pilot.id])
+    assert.equal(flags.rowCount,1)
+    assert.ok(Object.values(flags.rows[0]).every(value=>!value),'Reading/printing cannot complete C2 or grant A2')
+    await report.getByRole('link',{name:'Continuar con Conozcámonos 2'}).click()
+    await p.getByRole('heading',{name:'Conecta tu informe con tu objetivo'}).waitFor()
+    const goal='Preparar una entrevista para un cargo docente.'
+    const savedC2=await api(p,'POST',{responses:{1:goal,2:'Educación',3:'Docente de educación superior',4:['Comunicación'],5:'3-5 horas',6:['Práctica'],7:['Tiempo limitado'],8:'Flexible'}},'/api/journey/complete-c2')
+    assert.equal(savedC2.status,200);assert.equal(savedC2.body.nextPath,'/despega/a1-report')
+    await p.goto(base+savedC2.body.nextPath)
+    await report.getByText('Despega Cerebral · con contexto de Conozcámonos 2',{exact:true}).waitFor()
+    await report.getByText(goal,{exact:true}).first().waitFor()
+    assert.equal(await report.getByRole('heading',{level:1}).innerText(),pattern)
+    assert.equal(await report.locator('[data-report-scores]').innerText(),scores)
+    await report.getByText('Quiero mostrar mi experiencia en docencia.',{exact:true}).first().waitFor()
+    record('full_preferences_report_printable_without_c2_then_enriched_without_rescoring')
   } finally { await c1Context.close() }
   assert.deepEqual(javascriptErrors,[])
   assert.equal(blockedHosts.size,0,'Real tested pages must not require any remote browser resource')

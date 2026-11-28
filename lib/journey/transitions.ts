@@ -77,7 +77,7 @@ export async function recordJourneyTransition(
 
     if (step === 'a1_report') {
       if (!c2Completed(profile)) {
-        throw new Error('Completa Conozcámonos 2 antes de abrir tu informe final.')
+        throw new Error('Tu informe está disponible. Completa Conozcámonos 2 antes de continuar a Tu Ruta.')
       }
       await upsertProfileFlags(userId, { conozcamonos_2_completed: true, a1_results_saved: true, a1_report_seen: true })
       logOperationalEvent({

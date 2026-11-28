@@ -13,10 +13,10 @@ import type { A1ProfessionalReport } from '@/lib/reports/a1-professional-report'
 import { formatReportDate } from '@/lib/reports/report-evidence'
 import { C1_START } from '@/lib/reports/c1-starting-point'
 
-interface A1CanonicalReportProps { report: A1ProfessionalReport }
+interface A1CanonicalReportProps { report: A1ProfessionalReport; routeReady?: boolean }
 const panel = 'border-slate-700 bg-slate-900/80 print:border-slate-300 print:bg-white print:text-slate-950'
 
-export function A1CanonicalReport({ report }: A1CanonicalReportProps) {
+export function A1CanonicalReport({ report, routeReady = false }: A1CanonicalReportProps) {
   const primary = report.dimensions.find((dimension) => dimension.key === report.primary)
   const secondary = report.dimensions.find((dimension) => dimension.key === report.secondary)
   const canInterpret = report.interpretationAvailable && primary !== undefined && secondary !== undefined
@@ -30,6 +30,9 @@ export function A1CanonicalReport({ report }: A1CanonicalReportProps) {
         <header data-report-card className="rounded-3xl border border-cyan-400/20 bg-gradient-to-br from-cyan-500/15 via-slate-900 to-indigo-500/10 p-6 md:p-10">
           <Badge className="border-cyan-400/30 bg-cyan-400/10 text-cyan-100 print:text-slate-900">A1 “Despega Cerebral”</Badge>
           <p className="mt-6 text-sm font-semibold uppercase tracking-[0.18em] text-cyan-300">Informe profesional de autoconocimiento</p>
+          <p className="mt-2 text-sm font-medium">{report.hasC2Context
+            ? 'Despega Cerebral · con contexto de Conozcámonos 2'
+            : 'Despega Cerebral · informe de preferencias'}</p>
           <h1 className="mt-3 max-w-4xl text-3xl font-semibold leading-tight sm:text-4xl md:text-6xl">{report.combinationName}</h1>
           <p className="mt-5 max-w-3xl text-base leading-relaxed text-slate-300">Una lectura de tus elecciones, tu contexto y los matices que puedes aportar. No eres una etiqueta: las preferencias pueden expresarse de manera distinta según la situación.</p>
           <div className="mt-6 flex flex-wrap gap-5 text-sm text-slate-300">
@@ -65,12 +68,16 @@ export function A1CanonicalReport({ report }: A1CanonicalReportProps) {
 
         {canInterpret && <section aria-labelledby="hypotheses-heading" className="space-y-4"><div><h2 id="hypotheses-heading" className="text-2xl font-semibold">Hipótesis asociadas al patrón</h2><p className="mt-2 text-sm leading-relaxed text-slate-400">Estas referencias generales pertenecen al patrón, no son capacidades demostradas. Su pertinencia se contrasta con las respuestas y experiencias de tu lectura individual.</p></div><div className="grid gap-5 md:grid-cols-2"><Card data-report-card className={panel}><CardHeader><CardTitle>Recursos probables</CardTitle></CardHeader><CardContent><ul className="space-y-3 text-sm text-slate-300">{report.strengths.map((text) => <li key={text}>{text}</li>)}</ul></CardContent></Card><Card data-report-card className={panel}><CardHeader><CardTitle>Tensiones para contrastar</CardTitle></CardHeader><CardContent><ul className="space-y-3 text-sm text-slate-300">{report.tensions.map((text) => <li key={text}>{text}</li>)}</ul></CardContent></Card></div></section>}
 
-        <section aria-label="Preferencias y restricciones declaradas" className="grid gap-4 md:grid-cols-2">{[
+        {report.hasC2Context ? <section aria-label="Preferencias y restricciones declaradas" className="grid gap-4 md:grid-cols-2">{[
           ['Habilidades que quieres desarrollar', report.context.targetSkills.join(' · ')],
           ['Barreras que declaraste', report.context.barriers.join(' · ')],
           ['Disponibilidad y estructura', [report.context.availableTime, report.context.planStyle].filter(Boolean).join(' · ')],
           ['Cómo prefieres aprender', report.context.learningPreferences.join(' · ')],
         ].map(([title, text]) => <Card key={title} data-report-card className={panel}><CardHeader><CardTitle className="text-lg">{title}</CardTitle></CardHeader><CardContent className="text-sm leading-relaxed text-slate-300">{text || 'No informado'}</CardContent></Card>)}</section>
+        : <section data-report-card aria-labelledby="c2-pendiente" className="space-y-3 rounded-xl border border-slate-700 p-5">
+          <h2 id="c2-pendiente" className="text-xl font-semibold">Tu contexto posterior</h2>
+          <p>Tu informe de preferencias ya está disponible. Cuando completes Conozcámonos 2, aquí se añadirán tu objetivo y las condiciones para tu ruta. Eso no cambia tus elecciones ni tus puntajes de Despega Cerebral.</p>
+        </section>}
 
         <section aria-labelledby="bridge-heading" className="space-y-5"><h2 id="bridge-heading" className="text-3xl font-semibold">Cómo continúa tu recorrido</h2><div className="grid gap-4 md:grid-cols-3">{[
           ['A2 · Traducir', 'A2 “Tu Ruta”', 'Comienza con un ciclo de 30 días, ampliable a 60/90. Traduce tu objetivo en acciones y evidencia revisable.'],
@@ -81,7 +88,9 @@ export function A1CanonicalReport({ report }: A1CanonicalReportProps) {
         <Card data-report-card className={panel}><CardHeader><CardTitle>Metodología, alcance y límites</CardTitle></CardHeader><CardContent className="space-y-3 text-sm leading-relaxed text-slate-300"><p>El cuestionario conserva sus {report.questionCount} elecciones “más/menos”. El cálculo y la lectura están versionados; las aclaraciones se guardan aparte y no cambian el resultado original.</p><p>Las seis agrupaciones situacionales son explicativas, no escalas psicométricas adicionales. Identificarse con un texto no demuestra su validez. Este módulo no mide inteligencia, integridad, funcionamiento cerebral ni aptitud para un cargo, y no ofrece diagnósticos ni garantías laborales.</p><p>Los resultados históricos no se reescriben. Cuando las respuestas originales faltan o corresponden a una versión no compatible, se indica la limitación.</p></CardContent></Card>
         <ReportProvenance report={report} />
         <div className="flex flex-wrap gap-3 print:hidden" data-report-actions><Button asChild variant="outline"><Link href="/despega/reporte-integral">Ver reporte integral<ArrowRight aria-hidden="true" className="ml-2 h-4 w-4" /></Link></Button></div>
-        {report.reviewable && <div className="print:hidden" data-report-actions><PhaseTransitionHandler currentPhase="a1" isComplete nextPhaseLabel="Continuar a la introducción de Tu Ruta" nextPhaseUrl="/despega/a2/intro" /></div>}
+        {report.reviewable && <div className="print:hidden" data-report-actions>{routeReady
+          ? <PhaseTransitionHandler currentPhase="a1" isComplete nextPhaseLabel="Continuar a la introducción de Tu Ruta" nextPhaseUrl="/despega/a2/intro" />
+          : <Button asChild><Link href="/despega/conozcamonos-2">Continuar con Conozcámonos 2</Link></Button>}</div>}
       </div>
     </article>
   )

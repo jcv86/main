@@ -4,6 +4,7 @@ import { phaseMetadata } from '@/lib/phase-metadata'
 import { createAdminClient } from '@/lib/supabase/server'
 import { getJourneyForCurrentUser } from '@/lib/journey/service'
 import { repairLegacyC2Completion } from '@/lib/journey/transitions'
+import { hasC2Answers } from '@/lib/reports/c2-context'
 
 export const metadata: Metadata = {
   title: phaseMetadata.c2.title,
@@ -52,13 +53,16 @@ export default async function Conozcamonos2Layout({
   if (!assessmentResult.data) redirect('/despega/a1-cerebral')
 
   const legacyC2 = Boolean(profile?.a2_route_generated)
-  if (legacyC2 && !profile?.conozcamonos_2_completed) {
-    await repairLegacyC2Completion(journey.user.id)
-  }
-
   const c2Completed = Boolean(profile?.conozcamonos_2_completed || legacyC2)
   if (c2Completed) {
-    redirect(profile?.a1_report_seen ? '/despega/a2/intro' : '/despega/a1-report')
+    const { data: saved, error } = await supabase.from('canon_conozcamonos_2_responses')
+      .select('responses').eq('user_id', journey.user.id)
+      .order('completed_at', { ascending: false, nullsFirst: false }).order('id', { ascending: false }).limit(1).maybeSingle()
+    if (error) throw new Error('No pudimos recuperar el contexto guardado.')
+    if (hasC2Answers(saved?.responses)) {
+      if (legacyC2 && !profile?.conozcamonos_2_completed) await repairLegacyC2Completion(journey.user.id)
+      redirect(profile?.a1_report_seen ? '/despega/a2/intro' : '/despega/a1-report')
+    }
   }
 
   return children

@@ -73,6 +73,7 @@ async function main() {
       grant select,insert,update,delete on public.despega_user_profiles to authenticated,service_role;
 
       alter table public.despega_user_profiles
+        add column if not exists onboarding_conozcamonos_1_completed_at timestamptz,
         add column if not exists a1_cerebral_intro_seen_at timestamptz,
         add column if not exists a2_intro_seen_at timestamptz,
         add column if not exists camino_foco text default 'ambos',
