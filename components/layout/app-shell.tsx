@@ -269,7 +269,7 @@ function ShellNavigation({ pathname, flow, onNavigate }: { pathname: string; flo
               )
 
               return locked ? (
-                <div key={item.href} aria-disabled={currentRestrictedStage ? undefined : true} aria-current={currentRestrictedStage ? 'location' : undefined} className={itemClassName}>
+                <div key={item.href} aria-disabled={currentRestrictedStage ? undefined : 'true'} aria-current={currentRestrictedStage ? 'location' : undefined} className={itemClassName}>
                   {content}
                 </div>
               ) : (
