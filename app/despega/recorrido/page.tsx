@@ -57,7 +57,7 @@ export default async function RecorridoPage({ searchParams }: { searchParams: Pr
 
   return (
     <PageContainer>
-      <JourneyFlowPanel flow={flow}>
+      <JourneyFlowPanel flow={flow} ownerId={journey.user.id}>
         {(error || title || caso !== undefined || page > 0 || flow.practicePath !== 'persona') && (
           <section aria-labelledby="caso-profesional" className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6">
             <h2 id="caso-profesional" className="scroll-mt-24 text-xl font-semibold">Tu caso de postulación</h2>

@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { BookOpen, Brain, CheckCircle2, Circle, Compass, FileText, Fingerprint, Lock, Radar, Target } from 'lucide-react'
 import { PageHeader, PageSection, PageStack } from '@/components/layout/page-foundation'
 import { Button } from '@/components/ui/button'
+import { JourneyGoals } from './goal-workspace'
 import { JourneyNextStep } from './journey-next-step'
 import { PRODUCT_STAGES } from '@/lib/dtc/product-language'
 import { C1_START } from '@/lib/reports/c1-starting-point'
@@ -11,7 +12,7 @@ import type { JourneyFlow } from '@/lib/journey/flow'
 const stageIcons = { A1: Brain, A2: Compass, A3: Target, A4: Radar }
 const stateLabels = { locked: 'Pendiente de habilitación', completed: 'Completado', active: 'En curso', available: 'Disponible' } as const
 
-export function JourneyFlowPanel({ flow, name, children }: { flow: JourneyFlow; name?: string; children?: ReactNode }) {
+export function JourneyFlowPanel({ flow, name, children, ownerId }: { flow: JourneyFlow; ownerId: string; name?: string; children?: ReactNode }) {
   const isDashboard = name !== undefined
   return (
     <PageStack data-dtc-flow>
@@ -23,6 +24,9 @@ export function JourneyFlowPanel({ flow, name, children }: { flow: JourneyFlow; 
           <FileText className="h-4 w-4" aria-hidden="true" />Mis informes
         </a></>} />
       <JourneyNextStep flow={flow} />
+      {flow.cards.some(card => card.id === 'A2' && card.href) && (
+        <JourneyGoals ownerId={ownerId} key={ownerId + ':' + flow.resumeDay} resumeDay={flow.resumeDay} completedDays={flow.completedDays} />
+      )}
       {children}
       <PageSection title="Etapas de mi recorrido" description={`${flow.completedStages} de ${flow.cards.length} etapas completadas`}>
         <ol className="grid gap-3 md:grid-cols-2">
