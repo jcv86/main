@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import type { createClient } from '@/lib/supabase/server'
 import { dayGoal, declaredGoal, readStoredPlan, type PlanOrigin, type SuggestedStep } from './goal-plan'
 import { readAdjustmentContent } from './practice-adjustment'
-import { readReview, type ReviewItem } from './goal-review'
+import { readReview, type PracticeHistoryEntry, type ReviewItem } from './goal-review'
 
 export const PLAN_TYPE = 'a2_goal_plan'
 export const ADJUSTMENT_TYPE = 'a2_practice_adjustment'
@@ -125,35 +125,95 @@ export async function readDayGoal(client: Client, userId: string, day: number, r
   return { ...context, previous, suggestedStep, owner: userId, sourceId: item?.sourceId ?? null, review: review && review.sourceId === item?.sourceId ? review : null }
 }
 
-export async function pendingGoalReviews(client: Client, owner: string, unlocked: number) {
-  const heads = new Map<number, string>()
-  // The first row of each day is authoritative. Skip the rest of that day at a page boundary.
-  let afterDay = 0
-  while (afterDay < unlocked) {
-    const { data, error } = await client.from('dtc_documents').select('id,related_day').eq('user_id', owner)
-      .in('type', actions).gt('related_day', afterDay).lte('related_day', unlocked)
-      .order('related_day').order('created_at', { ascending: false }).order('id', { ascending: false }).limit(200)
+// A day can have many revisions. Once its first (newest) row is seen, advance past
+// that day even when the database page ends partway through its older revisions.
+async function latestPerDay<T extends { day: number }>(unlocked: number,
+  page: (after: number) => PromiseLike<{ data: T[] | null; error: unknown }>) {
+  const heads = new Map<number, T>()
+  let after = 0
+  while (after < unlocked) {
+    const { data, error } = await page(after)
     if (error) throw error
     if (!data?.length) break
-    for (const row of data) if (!heads.has(row.related_day)) heads.set(row.related_day, row.id)
-    afterDay = data[data.length - 1].related_day
+    for (const row of data) if (!heads.has(row.day)) heads.set(row.day, row)
     if (data.length < 200) break
+    after = data[data.length - 1].day
   }
-  const ids = [...heads.values()]
-  const items: ReviewItem[] = []
-  for (let index = 0; index < ids.length; index += 24) {
-    const batch = ids.slice(index, index + 24)
-    const keys = batch.concat(batch.map(id => reviewDocumentId(owner, id)))
-    const { data, error } = await client.from('dtc_documents').select('id,type,related_day,content').eq('user_id', owner).in('id', keys)
+  return heads
+}
+
+function dailyDocuments(client: Client, owner: string, unlocked: number, types: string[]) {
+  return latestPerDay(unlocked, after => client.from('dtc_documents').select('id,type,day:related_day')
+    .eq('user_id', owner).in('type', types).gt('related_day', after).lte('related_day', unlocked)
+    .order('related_day').order('created_at', { ascending: false }).order('id', { ascending: false }).limit(200))
+}
+
+async function documentsById(client: Client, owner: string, ids: string[]) {
+  const rows = new Map<string, ActionRow & { created_at: string }>()
+  const keys = [...new Set(ids)]
+  for (let index = 0; index < keys.length; index += 48) {
+    const { data, error } = await client.from('dtc_documents').select('id,type,related_day,content,created_at')
+      .eq('user_id', owner).in('id', keys.slice(index, index + 48))
     if (error) throw error
-    const rows = new Map((data || []).map(row => [row.id, row]))
-    for (const id of batch) {
-      const row = rows.get(id)
-      const saved = rows.get(reviewDocumentId(owner, id))
-      if (!row || (saved?.type === REVIEW_TYPE && readReview(saved.content)?.sourceId === id)) continue
-      const item = reviewItem(row)
-      if (item) items.push(item)
-    }
+    for (const row of data || []) rows.set(row.id, row)
+  }
+  return rows
+}
+
+function reviewOf(owner: string, action: ActionRow, rows: Map<string, ActionRow>) {
+  const row = rows.get(reviewDocumentId(owner, action.id))
+  if (row?.type !== REVIEW_TYPE || row.related_day !== action.related_day) return null
+  const review = readReview(row.content)
+  return review?.sourceId === action.id ? review : null
+}
+
+export async function pendingGoalReviews(client: Client, owner: string, unlocked: number) {
+  const heads = await dailyDocuments(client, owner, unlocked, actions)
+  const ids = [...heads.values()].map(row => row.id)
+  const rows = await documentsById(client, owner, ids.flatMap(id => [id, reviewDocumentId(owner, id)]))
+  const items: ReviewItem[] = []
+  for (const id of ids) {
+    const row = rows.get(id)
+    if (!row || reviewOf(owner, row, rows)) continue
+    const item = reviewItem(row)
+    if (item) items.push(item)
   }
   return items.sort((a, b) => a.date.localeCompare(b.date) || a.day - b.day)
+}
+
+function excerpt(text: string) {
+  return text.length > 280 ? text.slice(0, 279).trimEnd() + '…' : text
+}
+
+export async function practiceHistory(client: Client, owner: string, unlocked: number): Promise<PracticeHistoryEntry[]> {
+  const heads = [...(await dailyDocuments(client, owner, unlocked, actions)).values()]
+  if (!heads.length) return []
+  const days = heads.map(row => row.day)
+  const [plans, completions] = await Promise.all([
+    heads.some(row => row.type === ADJUSTMENT_TYPE) ? dailyDocuments(client, owner, unlocked, [PLAN_TYPE]) : null,
+    latestPerDay(unlocked, after => client.from('a2_user_task_completions').select('day,evidence:submission->evidence')
+      .eq('user_id', owner).in('day', days).not('completed_at', 'is', null).gt('day', after)
+      .order('day').order('completed_at', { ascending: false }).order('id', { ascending: false }).limit(200)),
+  ])
+  const ids = heads.flatMap(row => [row.id, reviewDocumentId(owner, row.id)])
+  for (const head of heads) {
+    const parent = plans?.get(head.day)
+    if (head.type === ADJUSTMENT_TYPE && parent) ids.push(parent.id)
+  }
+  const rows = await documentsById(client, owner, ids)
+  const entries: PracticeHistoryEntry[] = []
+  for (const head of heads.reverse()) {
+    const action = rows.get(head.id)
+    const item = action && reviewItem(action)
+    if (!action || !item) continue
+    const parent = action.type === PLAN_TYPE ? action : rows.get(plans?.get(head.day)?.id ?? '')
+    // If the person created a newer plan between reads, don't attach that goal to an older adjustment.
+    const plan = parent && (parent.id === action.id || parent.created_at < action.created_at) ? readStoredPlan(parent.content) : null
+    const review = reviewOf(owner, action, rows)
+    const evidence = completions.get(head.day)?.evidence
+    entries.push({ ...item, action: excerpt(item.action), objective: plan?.objective ?? null,
+      review: review && { progress: review.progress, observation: excerpt(review.observation), nextStep: excerpt(review.nextStep) },
+      evidence: typeof evidence === 'string' && evidence.trim() ? excerpt(evidence.trim()) : null })
+  }
+  return entries
 }

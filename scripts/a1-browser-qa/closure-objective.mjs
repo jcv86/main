@@ -295,4 +295,34 @@ export async function verifyPracticeGoal({ page, base, api, betaClient, db, reco
   assert.ifError(secondAccount.error)
   assert.deepEqual(secondAccount.data, [])
   record('review_next_step_becomes_editable_next_day_plan_with_original_source')
+  // Two identically worded goals on consecutive days share a filter. A separate goal stays separate.
+  const extra = await api(page, 'POST', {
+    requestId:randomUUID(), expectedOwner:saved.body.owner, dayNumber:42, outcome:'plan',
+    objective:'Explorar otro rubro.', focus:'exploration', nextAction:'Compararé dos cargos.',
+    cue:'Después de mi reunión.', evidence:'Una tabla comparativa.', reviewDate:'2026-12-15',
+  }, '/api/a2/practice-adjustments')
+  assert.equal(extra.status, 200)
+  const history = page.getByRole('region', { name: 'Historial de mis objetivos' })
+  await history.getByRole('button', { name: 'Historial de mis objetivos' }).click()
+  await history.getByLabel('Filtrar por objetivo').selectOption({ label: 'Pedir un ascenso en mi equipo.' })
+  await history.getByRole('button', { name: 'Todas (2)' }).waitFor()
+  await history.getByText(amended, { exact: true }).waitFor()
+  await history.getByRole('button', { name: 'Con evidencia (1)' }).click()
+  await history.getByText('Preparé una ficha del proyecto.', { exact: true }).waitFor()
+  await history.getByText('Documenté el primer logro y me falta contrastar el segundo.', { exact: true }).waitFor()
+  assert.equal(await history.getByText(amended, { exact:true }).count(), 0)
+  await history.getByRole('button', { name:'Abrir la práctica del día 43' }).click()
+  await card.getByText('Preparé una ficha del proyecto.', { exact:true }).waitFor()
+  await history.getByRole('button', { name:'Por revisar (1)' }).click()
+  await history.getByRole('button', { name:'Abrir la revisión del día 44' }).click()
+  await active.getByLabel('Avancé en parte', { exact:true }).waitFor()
+  const completeReview = 'La jefatura confirmó el dato.'
+  await active.getByLabel('Lo conseguí', { exact: true }).check()
+  await active.getByLabel('¿Qué evidencia te muestra que lo conseguiste?').fill(completeReview)
+  await active.getByLabel('¿Qué harás después?').fill('Prepararé mi conversación de ascenso.')
+  await active.getByRole('button', { name: 'Guardar mi revisión' }).click()
+  await history.getByText('Ya revisaste todas las acciones de esta selección.').waitFor()
+  await history.getByRole('button', { name:'Todas (2)' }).click()
+  await history.getByText(completeReview, { exact:true }).waitFor()
+  record('goal_history_filters_real_evidence_and_refreshes_after_review_without_reload')
 }

@@ -5,7 +5,7 @@ import { getJourneyForCurrentUser } from '@/lib/journey/service'
 import { checkA2PilotAccess } from '@/lib/a2/api-access'
 import { getA2ProgressSnapshot } from '@/lib/a2/server-progress'
 import { adjustmentRequestSchema, adjustmentContent, readAdjustmentContent } from '@/lib/a2/practice-adjustment'
-import { readDayGoal, canChangePlan, planForAction, firstPlanId, reviewForPlan, storedPlanById, currentReviewItem, pendingGoalReviews, reviewDocumentId, REVIEW_TYPE, PLAN_TYPE, ADJUSTMENT_TYPE as TYPE } from '@/lib/a2/goal-context'
+import { readDayGoal, canChangePlan, planForAction, firstPlanId, reviewForPlan, storedPlanById, currentReviewItem, pendingGoalReviews, practiceHistory, reviewDocumentId, REVIEW_TYPE, PLAN_TYPE, ADJUSTMENT_TYPE as TYPE } from '@/lib/a2/goal-context'
 import { goalReviewSchema, reviewContent } from '@/lib/a2/goal-review'
 import { goalPlanContent, goalPlanSchema, type PlanOrigin } from '@/lib/a2/goal-plan'
 
@@ -45,12 +45,14 @@ export async function GET(request: Request) {
     const params = new URL(request.url).searchParams
     const view = params.get('view')
     const day = Number(params.get('day'))
-    if (view !== 'reviews' && (!Number.isInteger(day) || day < 1 || day > 90)) return NextResponse.json({ error: 'Día inválido' }, { status: 400, headers })
+    const overview = view === 'reviews' || view === 'history'
+    if (!overview && (!Number.isInteger(day) || day < 1 || day > 90)) return NextResponse.json({ error: 'Día inválido' }, { status: 400, headers })
     const supabase = await createClient()
-    if (view === 'goal' || view === 'reviews') {
+    if (view === 'goal' || overview) {
       const journey = await getJourneyForCurrentUser()
       if (!journey || journey.user.id !== user.id || !journey.access.a2) return NextResponse.json({ error: 'Tu Ruta aún no está habilitada.' }, { status: 403, headers })
       const snapshot = await getA2ProgressSnapshot(user.id, supabase)
+      if (view === 'history') return NextResponse.json({ entries: await practiceHistory(supabase, user.id, snapshot.highestUnlockedDay) }, { headers })
       if (view === 'reviews') return NextResponse.json({ items: await pendingGoalReviews(supabase, user.id, snapshot.highestUnlockedDay) }, { headers })
       if (day > snapshot.highestUnlockedDay) return NextResponse.json({ error: 'Este día todavía no está disponible.' }, { status: 409, headers })
       const from = params.get('fromReview')

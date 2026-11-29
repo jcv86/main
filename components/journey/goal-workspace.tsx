@@ -1,12 +1,13 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ReviewAgenda, ReviewForm, ReviewReceipt } from './goal-review'
 import type { GoalAssessment, ReviewItem } from '@/lib/a2/goal-review'
 import { GoalGuidance } from './goal-guidance'
 import type { DayGoal, SuggestedStep } from '@/lib/a2/goal-plan'
+import { PracticeHistory } from './practice-history'
 import { PlanEditor } from './plan-editor'
 
 const api = '/api/a2/practice-adjustments'
@@ -30,9 +31,11 @@ function useCalendarDay() {
 }
 
 type AccountGoal = DayGoal & { owner: string; sourceId: string | null; review: GoalAssessment | null; previous: GoalAssessment[]; suggestedStep: SuggestedStep | null }
-export function GoalWorkspace({ day, inMission = false, completed = false, revision = 0, initialReview = false, requestedStep, resumeDay, onContinue, onReviewChange }: {
-  day: number; inMission?: boolean; completed?: boolean; revision?: number; initialReview?: boolean; requestedStep?: string; resumeDay?: number; onContinue?: (sourceId: string) => void; onReviewChange?: () => void
+export function GoalWorkspace({ day, inMission = false, completed = false, revision = 0, initialReview = false, focusDay = false, requestedStep, resumeDay, onContinue, onReviewChange }: {
+  day: number; inMission?: boolean; completed?: boolean; revision?: number; initialReview?: boolean; focusDay?: boolean; requestedStep?: string; resumeDay?: number; onContinue?: (sourceId: string) => void; onReviewChange?: () => void
 }) {
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => { if (focusDay) heading.current?.focus() }, [focusDay])
   const [context, setContext] = useState<AccountGoal | null>(null)
   const [error, setError] = useState('')
   const [editing, setEditing] = useState(false)
@@ -61,7 +64,7 @@ export function GoalWorkspace({ day, inMission = false, completed = false, revis
   const canPrepare = context && !completed && !context.result && !context.sourceId
   function closeEditor() { setEditing(false); setContinuation(null) }
   return <section id="mi-plan" aria-labelledby="mi-plan-titulo" className="scroll-mt-24 space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-6">
-    <h2 id="mi-plan-titulo" className="text-xl font-semibold">Mi objetivo para el día {day}</h2>
+    <h2 id="mi-plan-titulo" ref={heading} tabIndex={-1} className="text-xl font-semibold">Mi objetivo para el día {day}</h2>
     {error ? <div role="status"><p>{error}</p><Button variant="outline" onClick={() => setRetry(retry + 1)}>Volver a intentar</Button></div>
       : !context ? <p role="status" className="text-sm text-muted-foreground">Cargando tu objetivo…</p>
       : editing ? <PlanEditor day={day} context={context} continuation={continuation} onClose={closeEditor}
@@ -95,7 +98,7 @@ export function GoalWorkspace({ day, inMission = false, completed = false, revis
 }
 
 export function JourneyGoals({ resumeDay, completedDays }: { resumeDay: number; completedDays: number[] }) {
-  const [selection, setSelection] = useState<{ day: number; review: boolean; visit: number; step?: string }>({ day: resumeDay, review: false, visit: 0 })
+  const [selection, setSelection] = useState<{ day: number; review: boolean; visit: number; step?: string; focusDay?: boolean }>({ day: resumeDay, review: false, visit: 0 })
   const [items, setItems] = useState<ReviewItem[]>([])
   const [error, setError] = useState(false)
   const [revision, setRevision] = useState(0)
@@ -121,8 +124,10 @@ export function JourneyGoals({ resumeDay, completedDays }: { resumeDay: number; 
       <select className="min-h-11 rounded-md border border-border bg-background px-3" value={day} onChange={event => setSelection({ day: Number(event.target.value), review: false, visit: selection.visit + 1 })}>
         {options.map(number => <option key={number} value={number}>Día {number} · {completedDays.includes(number) ? 'Completado' : 'En curso'}</option>)}
       </select></label>}
-    <GoalWorkspace key={day + '-' + selection.visit} day={day} completed={completedDays.includes(day)} initialReview={selection.review} onReviewChange={refresh}
+    <GoalWorkspace key={day + '-' + selection.visit} day={day} completed={completedDays.includes(day)} initialReview={selection.review} focusDay={selection.focusDay} onReviewChange={refresh}
       requestedStep={selection.step} resumeDay={completedDays.includes(resumeDay) ? undefined : resumeDay}
       onContinue={step => setSelection({ day: resumeDay, review: false, visit: selection.visit + 1, step })} />
+    <PracticeHistory revision={revision} today={today} onSelect={(target, review) =>
+      setSelection({ day: target, review, visit: selection.visit + 1, focusDay: !review })} />
   </div>
 }

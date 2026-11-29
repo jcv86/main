@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import { ReviewAgenda, ReviewReceipt } from '@/components/journey/goal-review'
-import type { GoalAssessment } from '@/lib/a2/goal-review'
+import { PracticeHistoryList } from '@/components/journey/practice-history'
+import type { GoalAssessment, PracticeHistoryEntry } from '@/lib/a2/goal-review'
 import { GoalGuidance } from '@/components/journey/goal-guidance'
 import { goalPlanContent, type DayGoal, type GoalPlan, type SuggestedStep } from '@/lib/a2/goal-plan'
 import { PlanEditor } from '@/components/journey/plan-editor'
@@ -27,13 +28,16 @@ const firstWeek: FlowInput = {
 }
 
 type Example = { label: string; flow: ReturnType<typeof buildJourneyFlow>; goal?: string }
+const interviewGoal = 'Quiero preparar mi entrevista para un cargo de analista de proyectos.'
+const promotionGoal = 'Quiero pedir un ascenso y conversar con mi jefatura sobre nuevas responsabilidades.'
 const professionalFlow = buildJourneyFlow(firstWeek)
 const examples: Example[] = [
   { label: 'Primer ingreso', flow: buildJourneyFlow(firstVisit) },
-  { label: 'Preparar una entrevista', flow: professionalFlow, goal: 'Quiero preparar mi entrevista para un cargo de analista de proyectos.' },
-  { label: 'Buscar un ascenso', flow: professionalFlow, goal: 'Quiero pedir un ascenso y conversar con mi jefatura sobre nuevas responsabilidades.' },
+  { label: 'Preparar una entrevista', flow: professionalFlow, goal: interviewGoal },
+  { label: 'Buscar un ascenso', flow: professionalFlow, goal: promotionGoal },
   { label: 'Crear un hábito', flow: buildJourneyFlow({ ...firstWeek, profile: { ...firstWeek.profile, camino_foco: 'persona' } }), goal: 'Quiero crear el hábito de reservar tiempo para aprender cada semana.' },
   { label: 'Revisar mi avance', flow: professionalFlow },
+  { label: 'Ver mi historial', flow: professionalFlow },
 ]
 
 const exampleReview: GoalAssessment = {
@@ -44,8 +48,17 @@ const exampleReview: GoalAssessment = {
 
 const exampleStep: SuggestedStep = {
   sourceId: exampleReview.sourceId, dayNumber: 3, nextStep: exampleReview.nextStep,
-  objective: examples[1].goal, focus: 'interview',
+  objective: interviewGoal, focus: 'interview',
 }
+
+const historyExample: PracticeHistoryEntry[] = [
+  { day: 7, sourceId: 'example-7', objective: interviewGoal, action: exampleReview.nextStep, date: '2026-12-01', review: null, evidence: null },
+  { day: 5, sourceId: 'example-5', objective: promotionGoal, action: 'Preparar dos logros para conversar con mi jefatura.',
+    date: '2026-11-28', evidence: null, review: { progress: 'blocked', observation: 'Me faltó el dato de cierre del proyecto.',
+      nextStep: 'Pediré el dato al equipo el lunes.' } },
+  { day: 3, sourceId: exampleReview.sourceId, objective: interviewGoal, action: exampleReview.action, date: '2026-11-29',
+    review: exampleReview, evidence: 'Guardé la primera grabación de mi respuesta sobre el proyecto.' },
+]
 
 function ExampleContinuation() {
   const [editing, setEditing] = useState(false)
@@ -72,6 +85,9 @@ export function JourneyExample() {
       if (window.location.hash === '#continuar-mi-plan') {
         setSelected(examples.findIndex(item => item.label === 'Revisar mi avance'))
         setShowReview(true)
+      } else if (window.location.hash === '#historial-de-objetivos') {
+        setSelected(examples.findIndex(item => item.label === 'Ver mi historial'))
+        setShowReview(false)
       }
     }
     followLink()
@@ -86,7 +102,7 @@ export function JourneyExample() {
         <h2 id="ejemplo-titulo" className="text-balance text-3xl font-bold tracking-tight sm:text-4xl">Así cambia tu siguiente paso</h2>
         <p className="mt-3 leading-relaxed text-muted-foreground">Compara dos casos ficticios en el día 7. Quien prepara una entrevista y quien busca un ascenso tienen seis días completados y el mismo acceso. Mira qué práctica se sugiere para cada objetivo.</p>
       </div>
-      <div role="group" aria-label="Elegir ejemplo" className="flex flex-wrap gap-2">
+      <div id="historial-de-objetivos" role="group" aria-label="Elegir ejemplo" className="scroll-mt-20 flex flex-wrap gap-2">
         {examples.map(({ label }, index) => (
           <button key={label} type="button" aria-pressed={selected === index} onClick={() => { setSelected(index); setShowReview(false) }}
             className="min-h-11 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring aria-pressed:border-ring aria-pressed:bg-secondary">
@@ -95,7 +111,10 @@ export function JourneyExample() {
         ))}
       </div>
       <div id="continuar-mi-plan" className="scroll-mt-20 space-y-4">
-        <JourneyNextStep flow={example.flow} example />
+        {example.label === 'Ver mi historial' ? <section aria-label="Historial de mis objetivos" className="space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-6">
+          <h3 className="text-xl font-semibold">Historial de mis objetivos</h3>
+          <PracticeHistoryList entries={historyExample} today="2026-11-29" />
+        </section> : <JourneyNextStep flow={example.flow} example />}
         {example.label === 'Revisar mi avance' && <div className="space-y-3">
           <p className="text-sm text-muted-foreground">En este ejemplo estás en el día 7. Hoy toca revisar una acción que elegiste el día 3.</p>
           {showReview ? <ExampleContinuation /> :

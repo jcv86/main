@@ -67,7 +67,10 @@ function harness(options = {}) {
     }
     if (url.searchParams.has('limit')) selected = selected.slice(0, Number(url.searchParams.get('limit')))
     const columns = url.searchParams.get('select').split(',')
-    return json(selected.map(row => Object.fromEntries(columns.map(key => [key, row[key]]))))
+    return json(selected.map(row => Object.fromEntries(columns.map(column => {
+      const [alias, field = alias] = column.split(':')
+      return [alias, field.split('->').reduce((value, key) => value?.[key], row)]
+    }))))
   }
   const client = sdkClient('https://synthetic.invalid', 'synthetic-public-key', { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, global: { fetch: transport } })
   const dependencies = {
@@ -107,6 +110,7 @@ function harness(options = {}) {
   }
   return { rows, writes, calls, pilotCalls,
     post: async (value = base, headers = {}, raw) => inspect(await route.POST(new Request('https://synthetic.invalid/api/a2/practice-adjustments', { method: 'POST', headers: { origin: 'https://synthetic.invalid', 'content-type': 'application/json', ...headers }, body: raw ?? JSON.stringify(value) }))),
+    history: async () => inspect(await route.GET(new Request('https://synthetic.invalid/api/a2/practice-adjustments?view=history'))),
     agenda: async () => inspect(await route.GET(new Request('https://synthetic.invalid/api/a2/practice-adjustments?view=reviews'))),
     goal: async (day = 3, source = '') => inspect(await route.GET(new Request('https://synthetic.invalid/api/a2/practice-adjustments?view=goal&day=' + day + (source ? '&fromReview=' + source : '')))),
     get: async () => inspect(await route.GET(new Request('https://synthetic.invalid/api/a2/practice-adjustments?day=3'))),
@@ -348,6 +352,52 @@ test('agenda includes older days beyond a full metadata page and skips locked da
   const list = (await h.agenda()).body.items
   assert.deepEqual(list.map(i=>i.day),[3,1])
   assert.equal(list[1].sourceId,rows[206].id)
+  const history = (await h.history()).body.entries
+  assert.deepEqual(history.map(entry => entry.day), [3, 1])
+  assert.equal(history[1].sourceId, rows[206].id)
   assert.equal(h.writes.length,0)
+})
+test('history joins the latest action, its exact review and the latest completed mission evidence', async () => {
+  const h = harness({ highestDay: 4, tables: { a2_user_task_completions: [
+    { user_id: USER, day: 3, completed_at: '2026-11-03', submission: { evidence: 'old evidence' } },
+    { user_id: USER, day: 3, completed_at: '2026-11-09', submission: { evidence: 'Grabé el ensayo.', reflection: 'PRIVATE_REFLECTION' } },
+    { user_id: USER, day: 4, completed_at: null, submission: { evidence: 'PRIVATE_DRAFT' } },
+    { user_id: OTHER, day: 3, completed_at: '2026-11-12', submission: { evidence: 'PRIVATE_OTHER' } },
+  ] } })
+  await h.post(plan)
+  await h.post(review)
+  await h.post({ ...base, retainedWork: 'Borrador conservado de prueba.' })
+  const follow = { ...plan, requestId: randomUUID(), dayNumber: 4, objective: 'Preparar mi entrevista', evidence: 'Evidencia que aún no existe.' }
+  await h.post(follow)
+  const before = (await h.history()).body.entries
+  assert.deepEqual(before.map(entry => entry.day), [4, 3])
+  assert.doesNotMatch(JSON.stringify(before), /Borrador conservado de prueba|Evidencia que aún no existe|Observé una reunión/)
+  assert.equal(before[0].objective, follow.objective)
+  assert.equal(before[0].evidence, null)
+  assert.equal(before[1].action, base.nextAction)
+  assert.equal(before[1].objective, plan.objective)
+  assert.equal(before[1].review, null)
+  assert.equal(before[1].evidence, 'Grabé el ensayo.')
+  await h.post({ ...review, sourceId: base.requestId, progress: 'blocked', nextStep: 'Lo intentaré después de la reunión.' })
+  assert.deepEqual((await h.history()).body.entries[1].review, { progress: 'blocked', observation: review.observation, nextStep: 'Lo intentaré después de la reunión.' })
+  assert.equal(h.writes.length, 5)
+})
+test('history handles missing objectives and excludes foreign, locked and inaccessible practices', async () => {
+  const h = harness({ highestDay: 6 })
+  await h.post(base)
+  await h.post({ ...plan, dayNumber: 6 })
+  const latest = await h.history()
+  assert.equal(latest.response.status, 200)
+  assert.equal(latest.body.entries[1].objective, null)
+  const narrow = harness({ rows: h.rows, highestDay: 3 })
+  assert.deepEqual((await narrow.history()).body.entries.map(entry => entry.day), [3])
+  assert.deepEqual((await harness({ rows: h.rows.map(row => ({ ...row, user_id: OTHER })) }).history()).body.entries, [])
+  for (const [options, status] of [[{anonymous: true}, 401], [{noPilot:true}, 403], [{beforeA2:true}, 403], [{wrongJourneyOwner:true}, 403]]) {
+    const blocked = harness(options)
+    assert.equal((await blocked.history()).response.status, status)
+    assert.equal(blocked.calls.length, 0)
+  }
+  assert.equal((await harness({readError:true}).history()).response.status, 500)
+  assert.equal(narrow.writes.length, 0)
 })
 ;(async () => { for (const { name, run } of tests) { await run() } console.log(JSON.stringify({ evidenceLevel: 'real_route_and_sdk_synthetic_http', tests: tests.length, beforeA2Denied: true, ownerHistoryRestoresDraft: true, idempotentAppendOnly: true, liveAuthOrRls: false })) })().catch(error => { console.error(error); process.exitCode = 1 })
