@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'app/despega/dashboard/page.tsx'
+      - 'app/despega/recorrido/page.tsx'
+      - 'components/journey/**'
       - 'scripts/test-dashboard-priority.mjs'
       - '.github/workflows/dashboard-priority.yml'
 

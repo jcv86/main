@@ -58,7 +58,7 @@ export function PageHeader({ eyebrow, title, description, actions, className, ..
     >
       <div className="max-w-3xl space-y-3">
         {eyebrow ? (
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[hsl(var(--dtc-indigo-300))]">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--dtc-indigo-300)]">
             {eyebrow}
           </p>
         ) : null}

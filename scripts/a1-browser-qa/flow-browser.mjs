@@ -36,8 +36,12 @@ try{
  const size=await transition.evaluate(el=>({scroll:el.scrollWidth,client:el.clientWidth,height:el.getBoundingClientRect().height}))
  assert.ok(size.scroll<=size.client+1&&size.height>=44,JSON.stringify(size))
  await page.screenshot({path:join(evidence,'a1-mobile-transition-390x844.png')});record('report_transition_label_390x844_not_clipped')
- await page.goto(base+'/despega/recorrido');await page.getByRole('heading',{name:'Tu siguiente paso tiene contexto'}).waitFor()
+ await page.goto(base+'/despega/recorrido');await page.getByRole('heading',{name:'Mi recorrido',level:1}).waitFor()
  assert.equal(await page.locator('[data-next-step]').getAttribute('href'),'/despega/a3/career-mirror')
+ assert.equal(await page.locator('[data-next-step]').count(),1)
+ assert.equal(await page.getByRole('progressbar',{name:'Avance del ciclo activo'}).getAttribute('aria-valuenow'),'20')
+ assert.equal(await page.getByRole('link',{name:'Consultar mi ficha de C1'}).getAttribute('href'),'/despega/mi-punto-de-partida')
+ assert.equal(await page.getByRole('link',{name:'Leer mi informe Cerebral'}).getAttribute('href'),'/despega/a1-report')
  assert.equal(await page.locator('[data-stage-id]').count(),4)
  assert.ok((await page.locator('[data-stage-id="A2"]').innerText()).includes('6/30'))
  assert.equal(await page.locator('[data-stage-id="A4"] a').count(),0);record('day7_checkpoint_real_owner_scoped_loader')
@@ -61,7 +65,7 @@ try{
  await page.reload();assert.equal(await page.locator('[data-stage-id="A4"] a').count(),0);record('closure_without_access_does_not_offer_radar')
  const signout=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/auth/signout'&&r.request().method()==='POST')
  await page.getByRole('button',{name:'Cerrar sesión de laboratorio'}).click();assert.equal((await signout).status(),303);await page.waitForURL('**/auth/signin');record('real_signout_route_clears_session')
- await page.goBack();await page.waitForTimeout(500);assert.ok(new URL(page.url()).pathname==='/auth/signin');assert.equal(await page.getByRole('heading',{name:'Tu siguiente paso tiene contexto'}).count(),0);record('browser_back_does_not_restore_protected_content')
+ await page.goBack();await page.waitForTimeout(500);assert.ok(new URL(page.url()).pathname==='/auth/signin');assert.equal(await page.getByRole('heading',{name:'Mi recorrido',level:1}).count(),0);record('browser_back_does_not_restore_protected_content')
  assert.deepEqual(errors,[]);record('no_javascript_exceptions')
 }catch(error){process.exitCode=1;steps.push({name:'suite',status:'FAIL',message:String(error instanceof Error?error.message:'unknown').split(fixture.password).join('[REDACTED]')});if(page)await page.screenshot({path:join(evidence,'flow-failure.png'),fullPage:true}).catch(()=>{})}
 finally{if(browser)await browser.close();server.kill('SIGTERM');log.end();writeFileSync(join(evidence,'flow-results.json'),JSON.stringify({commit:process.env.A1_SOURCE_COMMIT,scope:'actual flow loader/model/component; real local Auth and PostgREST; source fixtures and fixed lab admission, not production journey',steps,violations,errors,verdict:process.exitCode?'FAIL':'PASS'},null,2))}

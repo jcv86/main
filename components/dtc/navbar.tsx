@@ -76,11 +76,11 @@ export default function DtcNavbar() {
 
           <div className="hidden lg:flex items-center gap-3">
             <Link
-              href={ROUTES.pruebaEnVivo}
+              href="/despega"
               className="text-sm font-medium px-3 py-2 rounded-lg transition-colors hover:text-white"
               style={{ color: COLORS.text }}
             >
-              Pruébalo en vivo
+              Ingresar a mi cuenta
             </Link>
             <Link
               href={ROUTES.diagnostico}
@@ -96,7 +96,9 @@ export default function DtcNavbar() {
             onClick={() => setOpen((v) => !v)}
             className="lg:hidden flex items-center justify-center h-10 w-10 rounded-lg border"
             style={{ borderColor: COLORS.border, color: COLORS.text }}
-            aria-label="Abrir menú"
+            aria-label={open ? 'Cerrar menú' : 'Abrir menú'}
+            aria-expanded={open}
+            aria-controls="dtc-nav-mobile"
           >
             {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -104,6 +106,7 @@ export default function DtcNavbar() {
 
         {open && (
           <div
+            id="dtc-nav-mobile"
             className="lg:hidden border-t px-4 py-4 space-y-1"
             style={{ borderColor: COLORS.border, background: 'rgba(5,6,14,0.96)' }}
           >
@@ -118,6 +121,10 @@ export default function DtcNavbar() {
                 {l.label}
               </Link>
             ))}
+            <Link href="/despega" onClick={() => setOpen(false)}
+              className="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-white">
+              Ingresar a mi cuenta
+            </Link>
             <Link
               href={ROUTES.diagnostico}
               onClick={() => setOpen(false)}
