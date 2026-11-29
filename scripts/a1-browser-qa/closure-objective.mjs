@@ -202,3 +202,38 @@ export async function verifyEarlyObjective({ page, base, api, db, user, visual, 
   assert.equal(persisted.rows[0].records,1)
   record('early_objective_keyboard_save_reload_summary_continue_without_catalog_or_journey_unlock')
 }
+
+/** Alpha's existing fixture has a pending day 43 and six weeks of prior evidence. */
+export async function verifyPracticeGoal({ page, base, api, betaClient, record }) {
+  await page.goto(base + '/despega/recorrido')
+  const card = page.getByRole('region', { name: 'Mi objetivo para el día 43' })
+  await card.getByRole('link', { name: 'Preparar mi acción en la práctica' }).click()
+  await page.waitForURL('**/a2/dia-43#mi-plan')
+  await card.getByRole('button', { name: 'Preparar mi acción', exact: true }).click()
+  await card.getByLabel('¿A qué objetivo quieres dedicar esta práctica?').fill('Pedir un ascenso en mi equipo.')
+  await card.getByLabel('¿Qué quieres trabajar hoy?').selectOption('promotion')
+  await card.getByLabel('¿Qué harás tú?').fill('Prepararé dos logros para conversar con mi jefatura.')
+  await card.getByLabel('¿En qué momento o situación lo harás?').fill('Después de la reunión semanal.')
+  await card.getByLabel('¿Qué evidencia mirarás para saber si avanzaste?').fill('Una ficha con dos logros y sus fuentes.')
+  await card.getByLabel('¿Qué día revisarás el resultado?').fill('2026-12-10')
+  await card.getByRole('button', { name: 'Guardar mi plan' }).click()
+  await card.getByText('Plan guardado en tu cuenta.').waitFor()
+  await page.goto(base + '/despega/recorrido')
+  await card.getByText('Una ficha con dos logros y sus fuentes.', { exact: true }).waitFor()
+  const saved = await api(page,'GET',undefined,'/api/a2/practice-adjustments?view=goal&day=43')
+  assert.equal(saved.status,200)
+  assert.equal(saved.body.plan.focus,'promotion')
+  assert.equal(saved.body.result,null)
+  const foreign = await betaClient.from('dtc_documents').select('id').eq('user_id',saved.body.owner).eq('type','a2_goal_plan')
+  assert.ifError(foreign.error)
+  assert.deepEqual(foreign.data,[])
+  const change = await api(page,'POST',{
+    requestId:randomUUID(),dayNumber:43,outcome:'change',barrier:'time',
+    retainedWork:'Ya elegí el proyecto.',nextAction:'Documentaré un solo logro antes del jueves.',reviewDate:'2026-12-11',
+  },'/api/a2/practice-adjustments')
+  assert.equal(change.status,200)
+  await page.reload()
+  await card.getByText('Documentaré un solo logro antes del jueves.',{exact:true}).waitFor()
+  assert.equal(await card.getByText('Acción que ajustaste',{exact:true}).count(),1)
+  record('authored_goal_real_ui_save_reload_adjustment_and_owner_isolation')
+}

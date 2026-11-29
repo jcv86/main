@@ -102,6 +102,15 @@ async function main() {
       create table public.a1_tests_results(id uuid primary key default gen_random_uuid(),user_id uuid not null,profile_type text,resultado_texto text,created_at timestamptz default now(),completed_at timestamptz);
       create table public.a2_user_route_progress(id uuid primary key default gen_random_uuid(),user_id uuid not null,route_id uuid not null,dia_actual integer,fecha_inicio timestamptz,updated_at timestamptz default now());
       create table public.a2_route_recommendations(id uuid primary key default gen_random_uuid(),user_id uuid not null,route_id uuid,score_match numeric,generado_at timestamptz default now());
+      create table public.dtc_documents(
+        id uuid primary key, user_id uuid not null, title text not null, type text not null,
+        content text not null, source_module text, related_day integer, source text, status text,
+        created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+      );
+      alter table public.dtc_documents enable row level security;
+      create policy dtc_documents_owner_all on public.dtc_documents for all to authenticated
+        using (auth.uid() = user_id) with check (auth.uid() = user_id);
+      grant select,insert on public.dtc_documents to authenticated,service_role;
       create table public.a2_learning_routes(id uuid primary key default gen_random_uuid(),codigo text,nombre text,descripcion text,duracion_dias integer,activo boolean default true,created_at timestamptz default now());
       create table public.a2_user_bitacora(id uuid primary key default gen_random_uuid(),user_id uuid not null,mood integer,created_at timestamptz default now());
       create table public.a2_user_daily_actions(id uuid primary key default gen_random_uuid(),user_id uuid not null,completada boolean default false,fecha_accion timestamptz,created_at timestamptz default now());

@@ -16,9 +16,6 @@ interface RequestData {
   resetTime: number
 }
 
-// In-memory store (use Redis in production for distributed systems)
-const requestStore = new Map<string, RequestData>()
-
 const DEFAULT_CONFIG: RateLimitConfig = {
   windowMs: 15 * 60 * 1000, // 15 minutes
   maxRequests: 100,
@@ -27,6 +24,8 @@ const DEFAULT_CONFIG: RateLimitConfig = {
 }
 
 export function createRateLimiter(config: Partial<RateLimitConfig> = {}) {
+  // Each policy owns its counter and window, including when callers share an IP.
+  const requestStore = new Map<string, RequestData>()
   const finalConfig = { ...DEFAULT_CONFIG, ...config }
 
   const keyGenerator = finalConfig.keyGenerator || ((req: Request) => {
