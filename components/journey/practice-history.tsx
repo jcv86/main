@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from 'react'
 import { ChevronDown, History } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import type { CaptureSource } from '@/lib/a2/conversation-log'
 import { PracticeRehearsal } from './practice-rehearsal'
 import { reviewLabel, suggestFocus } from '@/lib/a2/goal-plan'
 import { REVIEW_OUTCOMES, type PracticeHistoryEntry } from '@/lib/a2/goal-review'
@@ -11,8 +12,8 @@ type Filter = 'all' | 'pending' | 'evidence'
 const perPage = 3
 const goalValue = (value: string | null) => value === null ? 'unassigned' : 'goal:' + value
 
-export function PracticeHistoryList({ entries, today, onSelect, example = false, initialRehearsal }: {
-  entries: PracticeHistoryEntry[]; today: string; example?: boolean; initialRehearsal?: string; onSelect?: (day: number, review: boolean) => void
+export function PracticeHistoryList({ entries, today, onSelect, onRecord, example = false, initialRehearsal }: {
+  entries: PracticeHistoryEntry[]; today: string; onRecord?: (capture: CaptureSource) => void; example?: boolean; initialRehearsal?: string; onSelect?: (day: number, review: boolean) => void
 }) {
   const [goal, setGoal] = useState('all')
   const [filter, setFilter] = useState<Filter>(initialRehearsal ? 'evidence' : 'all')
@@ -65,7 +66,7 @@ export function PracticeHistoryList({ entries, today, onSelect, example = false,
         {onSelect && <Button type="button" variant="outline" onClick={() => onSelect(entry.day, !entry.review)}>
           {entry.review ? 'Abrir la práctica' : 'Abrir la revisión'} del día {entry.day}
         </Button>}</div>
-        {entry.evidence && rehearsing === entry.sourceId && <PracticeRehearsal key={entry.sourceId} day={entry.day} sourceId={entry.sourceId}
+        {entry.evidence && rehearsing === entry.sourceId && <PracticeRehearsal key={entry.sourceId} day={entry.day} sourceId={entry.sourceId} onRecord={onRecord}
           example={example ? { day: entry.day, sourceId: entry.sourceId, evidence: entry.evidence, objective: entry.objective, focus: suggestFocus(entry.objective ?? '') } : undefined} />}
       </li>)}
     </ol> : <p className="rounded-lg bg-secondary/50 p-4 text-sm">{filter === 'pending' ? 'Ya revisaste todas las acciones de esta selección.' : 'Todavía no hay evidencia guardada en las misiones de esta selección.'}</p>}
@@ -73,8 +74,8 @@ export function PracticeHistoryList({ entries, today, onSelect, example = false,
   </div>
 }
 
-export function PracticeHistory({ revision, today, onSelect }: {
-  revision: number; today: string; onSelect: (day: number, review: boolean) => void
+export function PracticeHistory({ revision, today, onSelect, onRecord }: {
+  revision: number; today: string; onRecord: (capture: CaptureSource) => void; onSelect: (day: number, review: boolean) => void
 }) {
   const [open, setOpen] = useState(false)
   const [entries, setEntries] = useState<PracticeHistoryEntry[] | null>(null)
@@ -100,6 +101,6 @@ export function PracticeHistory({ revision, today, onSelect }: {
       <ChevronDown aria-hidden="true" className={'ml-auto h-5 w-5 shrink-0 ' + (open ? 'rotate-180' : '')} />
     </button></h2>
     <div id={id} hidden={!open} className="pt-3">{open && (error ? <div role="status" className="text-sm">No pudimos cargar tu historial. <Button type="button" variant="outline" onClick={() => setAttempt(value => value + 1)}>Reintentar</Button></div>
-      : entries ? <PracticeHistoryList entries={entries} today={today} onSelect={onSelect} /> : <p role="status" className="text-sm">Cargando tus prácticas…</p>)}</div>
+      : entries ? <PracticeHistoryList entries={entries} today={today} onSelect={onSelect} onRecord={onRecord} /> : <p role="status" className="text-sm">Cargando tus prácticas…</p>)}</div>
   </section>
 }

@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { RehearsalGuide, SourceState, usePracticeSource } from '@/components/journey/practice-rehearsal'
+import { ConversationFromStudio } from '@/components/journey/conversation-book'
 import { PracticeTimer } from '@/components/journey/practice-timer'
 import { REHEARSAL, type PracticeLink } from '@/lib/a2/rehearsal'
 import { EvidenceFeedback } from '@/components/a3/evidence-feedback'
@@ -357,6 +358,8 @@ export function AnswerArchitectureStudio({ caseId, practice }: { caseId: string;
                   update('challengeStar', draft.challengeStar + (draft.challengeStar.trim() ? '\n\n' : '') + citation)
                   starField.current?.focus()
                 }}>{draft.challengeStar.includes(reference.source.evidence) ? 'Evidencia incluida en mi historia' : 'Añadir evidencia a mi historia STAR'}</Button>
+                {ownerId && <ConversationFromStudio key={JSON.stringify([ownerId, practice.sourceId, practice.conversation])} owner={ownerId}
+                  capture={{ dayNumber: practice.day, sourceId: practice.sourceId, kind: practice.conversation, objective: reference.source.objective }} />}
               </> : <SourceState error={reference.error} retry={reference.retry} />}
             </Card>}
             <Card id="mensaje-profesional" className="scroll-mt-24 rounded-xl border-white/10 bg-white/[0.03] p-4 sm:p-6">

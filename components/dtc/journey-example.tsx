@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import { ReviewAgenda, ReviewReceipt } from '@/components/journey/goal-review'
+import { ConversationBook } from '@/components/journey/conversation-book'
+import type { CaptureSource, ConversationEntry } from '@/lib/a2/conversation-log'
 import { PracticeHistoryList } from '@/components/journey/practice-history'
 import type { GoalAssessment, PracticeHistoryEntry } from '@/lib/a2/goal-review'
 import { GoalGuidance } from '@/components/journey/goal-guidance'
@@ -60,6 +62,12 @@ const historyExample: PracticeHistoryEntry[] = [
     review: exampleReview, evidence: 'Guardé la primera grabación. Expliqué cómo coordiné al equipo para cerrar el proyecto. Me falta contrastar el resultado con el informe de cierre.' },
 ]
 
+const exampleConversations: ConversationEntry[] = [{
+  id: 'example-conversation', dayNumber: 3, sourceId: exampleReview.sourceId, kind: 'interview',
+  objective: interviewGoal, happenedOn: '2026-11-27', note: 'En la entrevista me pidieron un ejemplo más detallado del cierre del proyecto.',
+  followUp: { action: 'Enviar la ficha del proyecto que conversamos.', date: '2026-11-29' }, closed: null,
+}]
+
 function ExampleContinuation() {
   const [editing, setEditing] = useState(false)
   const [plan, setPlan] = useState<GoalPlan | null>(null)
@@ -79,16 +87,20 @@ function ExampleContinuation() {
 
 export function JourneyExample() {
   const [selected, setSelected] = useState(0)
+  const [capture, setCapture] = useState<CaptureSource | null>(null)
+  const [showConversations, setShowConversations] = useState(false)
   const [showRehearsal, setShowRehearsal] = useState(false)
   const [showReview, setShowReview] = useState(false)
   useEffect(() => {
     function followLink() {
+      const conversations = window.location.hash === '#mis-conversaciones'
+      setShowConversations(conversations)
       const rehearsal = window.location.hash === '#ensayar-con-evidencia'
       setShowRehearsal(rehearsal)
       if (window.location.hash === '#continuar-mi-plan') {
         setSelected(examples.findIndex(item => item.label === 'Revisar mi avance'))
         setShowReview(true)
-      } else if (window.location.hash === '#historial-de-objetivos' || rehearsal) {
+      } else if (window.location.hash === '#historial-de-objetivos' || rehearsal || conversations) {
         setSelected(examples.findIndex(item => item.label === 'Ver mi historial'))
         setShowReview(false)
       }
@@ -107,7 +119,7 @@ export function JourneyExample() {
       </div>
       <div id="historial-de-objetivos" role="group" aria-label="Elegir ejemplo" className="scroll-mt-20 flex flex-wrap gap-2">
         {examples.map(({ label }, index) => (
-          <button key={label} type="button" aria-pressed={selected === index} onClick={() => { setSelected(index); setShowReview(false); setShowRehearsal(false) }}
+          <button key={label} type="button" aria-pressed={selected === index} onClick={() => { setSelected(index); setShowReview(false); setShowRehearsal(false); setShowConversations(false); setCapture(null) }}
             className="min-h-11 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring aria-pressed:border-ring aria-pressed:bg-secondary">
             {label}
           </button>
@@ -116,8 +128,10 @@ export function JourneyExample() {
       <div id="continuar-mi-plan" className="scroll-mt-20 space-y-4">
         <div id="ensayar-con-evidencia" className="scroll-mt-20">{example.label === 'Ver mi historial' ? <section aria-label="Historial de mis objetivos" className="scroll-mt-20 space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-6">
           <h3 className="text-xl font-semibold">Historial de mis objetivos</h3>
-          <PracticeHistoryList key={String(showRehearsal)} entries={historyExample} today="2026-11-29" example initialRehearsal={showRehearsal ? exampleReview.sourceId : undefined} />
+          <PracticeHistoryList key={String(showRehearsal)} entries={historyExample} today="2026-11-29" example onRecord={next => setCapture(current => current ?? next)} initialRehearsal={showRehearsal ? exampleReview.sourceId : undefined} />
         </section> : <JourneyNextStep flow={example.flow} example />}</div>
+        <div id="mis-conversaciones" className="scroll-mt-20">{example.label === 'Ver mi historial' && <ConversationBook key={String(showConversations)}
+          capture={capture} onClear={() => setCapture(null)} today="2026-11-29" exampleEntries={exampleConversations} initialOpen={showConversations} />}</div>
         {example.label === 'Revisar mi avance' && <div className="space-y-3">
           <p className="text-sm text-muted-foreground">En este ejemplo estás en el día 7. Hoy toca revisar una acción que elegiste el día 3.</p>
           {showReview ? <ExampleContinuation /> :

@@ -25,7 +25,7 @@ export function JourneyFlowPanel({ flow, name, children, ownerId }: { flow: Jour
         </a></>} />
       <JourneyNextStep flow={flow} />
       {flow.cards.some(card => card.id === 'A2' && card.href) && (
-        <JourneyGoals key={ownerId + ':' + flow.resumeDay} resumeDay={flow.resumeDay} completedDays={flow.completedDays} />
+        <JourneyGoals ownerId={ownerId} key={ownerId + ':' + flow.resumeDay} resumeDay={flow.resumeDay} completedDays={flow.completedDays} />
       )}
       {children}
       <PageSection title="Etapas de mi recorrido" description={`${flow.completedStages} de ${flow.cards.length} etapas completadas`}>

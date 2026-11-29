@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { REHEARSAL, rehearsalHref, type Conversation, type PracticeSource } from '@/lib/a2/rehearsal'
+import type { CaptureSource } from '@/lib/a2/conversation-log'
 import { PracticeTimer } from './practice-timer'
 
 // The public example supplies its own fictional source. Account screens always fetch the full, owner-scoped entry.
@@ -46,7 +47,7 @@ export function SourceState({ error, retry }: { error?: string; retry: () => voi
     : <p role="status" className="text-sm">Cargando la evidencia del día…</p>
 }
 
-export function PracticeRehearsal({ day, sourceId, example }: { day: number; sourceId: string; example?: PracticeSource }) {
+export function PracticeRehearsal({ day, sourceId, example, onRecord }: { day: number; sourceId: string; example?: PracticeSource; onRecord?: (capture: CaptureSource) => void }) {
   const loaded = usePracticeSource(example ? undefined : day, example ? undefined : sourceId)
   const source = example ?? loaded.source
   const [choice, setChoice] = useState<Conversation | null>(null)
@@ -73,6 +74,9 @@ export function PracticeRehearsal({ day, sourceId, example }: { day: number; sou
       </fieldset>
       <RehearsalGuide source={source} conversation={conversation} />
       <PracticeTimer key={conversation} />
+      {onRecord && <Button type="button" variant="outline" onClick={() => onRecord({ dayNumber: day, sourceId, kind: conversation, objective: source.objective })}>
+        Registrar una conversación que ya tuve
+      </Button>}
       {!example && (access === 'open' ? <Button asChild variant="outline"><Link prefetch={false} href={rehearsalHref({ day, sourceId, conversation })}>Abrir mi borrador general en A3</Link></Button>
         : access === 'locked' ? <p className="text-sm text-muted-foreground">Puedes ensayar aquí. El borrador escrito estará disponible cuando habilites Arquitectura de Respuestas en A3.</p>
         : access === 'unavailable' ? <Button type="button" variant="outline" onClick={() => retryAccess(n => n + 1)}>Reintentar acceso al borrador de A3</Button>

@@ -60,6 +60,7 @@ function renderer(path, exported, initialProps = {}, options = {}) {
     'lucide-react': new Proxy({}, { get: (_target, name) => name }),
     '@/components/ui/button': { Button: 'Button' }, '@/components/ui/card': { Card: 'Card' }, '@/components/ui/badge': { Badge: 'Badge' }, '@/components/ui/progress': { Progress: 'Progress' },
     '@/components/journey/practice-rehearsal': { usePracticeSource: () => ({}), RehearsalGuide: 'RehearsalGuide', SourceState: 'SourceState' },
+    '@/components/journey/conversation-book': { ConversationFromStudio: 'ConversationFromStudio' },
     '@/components/journey/practice-timer': { PracticeTimer: 'PracticeTimer' },
     '@/lib/a2/rehearsal': { REHEARSAL: {} },
     '@/components/a3/evidence-feedback': { EvidenceFeedback: 'EvidenceFeedback' }, '@/components/camera-microphone-test': { CameraMicrophoneTest: 'CameraMicrophoneTest' },

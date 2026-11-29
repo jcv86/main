@@ -7,6 +7,8 @@ import { ReviewAgenda, ReviewForm, ReviewReceipt } from './goal-review'
 import type { GoalAssessment, ReviewItem } from '@/lib/a2/goal-review'
 import { GoalGuidance } from './goal-guidance'
 import type { DayGoal, SuggestedStep } from '@/lib/a2/goal-plan'
+import { ConversationBook } from './conversation-book'
+import type { CaptureSource } from '@/lib/a2/conversation-log'
 import { PracticeHistory } from './practice-history'
 import { PlanEditor } from './plan-editor'
 
@@ -97,7 +99,8 @@ export function GoalWorkspace({ day, inMission = false, completed = false, revis
   </section>
 }
 
-export function JourneyGoals({ resumeDay, completedDays }: { resumeDay: number; completedDays: number[] }) {
+export function JourneyGoals({ resumeDay, completedDays, ownerId }: { ownerId: string; resumeDay: number; completedDays: number[] }) {
+  const [capture, setCapture] = useState<CaptureSource | null>(null)
   const [selection, setSelection] = useState<{ day: number; review: boolean; visit: number; step?: string; focusDay?: boolean }>({ day: resumeDay, review: false, visit: 0 })
   const [items, setItems] = useState<ReviewItem[]>([])
   const [error, setError] = useState(false)
@@ -127,7 +130,8 @@ export function JourneyGoals({ resumeDay, completedDays }: { resumeDay: number; 
     <GoalWorkspace key={day + '-' + selection.visit} day={day} completed={completedDays.includes(day)} initialReview={selection.review} focusDay={selection.focusDay} onReviewChange={refresh}
       requestedStep={selection.step} resumeDay={completedDays.includes(resumeDay) ? undefined : resumeDay}
       onContinue={step => setSelection({ day: resumeDay, review: false, visit: selection.visit + 1, step })} />
-    <PracticeHistory revision={revision} today={today} onSelect={(target, review) =>
+    <PracticeHistory onRecord={next => setCapture(current => current ?? next)} revision={revision} today={today} onSelect={(target, review) =>
       setSelection({ day: target, review, visit: selection.visit + 1, focusDay: !review })} />
+    <ConversationBook owner={ownerId} today={today} capture={capture} onClear={() => setCapture(null)} />
   </div>
 }

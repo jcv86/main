@@ -6,6 +6,8 @@ import { checkA2PilotAccess } from '@/lib/a2/api-access'
 import { getA2ProgressSnapshot } from '@/lib/a2/server-progress'
 import { adjustmentRequestSchema, adjustmentContent, readAdjustmentContent } from '@/lib/a2/practice-adjustment'
 import { readDayGoal, canChangePlan, planForAction, firstPlanId, reviewForPlan, storedPlanById, currentReviewItem, pendingGoalReviews, practiceHistory, practiceEvidence, reviewDocumentId, REVIEW_TYPE, PLAN_TYPE, ADJUSTMENT_TYPE as TYPE } from '@/lib/a2/goal-context'
+import { conversationRequest, followUpRequest } from '@/lib/a2/conversation-log'
+import { conversationLog, prepareConversation, CONVERSATION, FOLLOW_UP } from '@/lib/a2/server-conversations'
 import { goalReviewSchema, reviewContent } from '@/lib/a2/goal-review'
 import { goalPlanContent, goalPlanSchema, type PlanOrigin } from '@/lib/a2/goal-plan'
 
@@ -45,13 +47,14 @@ export async function GET(request: Request) {
     const params = new URL(request.url).searchParams
     const view = params.get('view')
     const day = Number(params.get('day'))
-    const overview = view === 'reviews' || view === 'history'
+    const overview = view === 'reviews' || view === 'history' || view === 'conversations'
     if (!overview && (!Number.isInteger(day) || day < 1 || day > 90)) return NextResponse.json({ error: 'Día inválido' }, { status: 400, headers })
     const supabase = await createClient()
     if (view === 'goal' || view === 'evidence' || overview) {
       const journey = await getJourneyForCurrentUser()
       if (!journey || journey.user.id !== user.id || !journey.access.a2) return NextResponse.json({ error: 'Tu Ruta aún no está habilitada.' }, { status: 403, headers })
       const snapshot = await getA2ProgressSnapshot(user.id, supabase)
+      if (view === 'conversations') return NextResponse.json({ owner: user.id, entries: await conversationLog(supabase, user.id, snapshot.highestUnlockedDay) }, { headers })
       if (view === 'history') return NextResponse.json({ entries: await practiceHistory(supabase, user.id, snapshot.highestUnlockedDay) }, { headers })
       if (view === 'reviews') return NextResponse.json({ items: await pendingGoalReviews(supabase, user.id, snapshot.highestUnlockedDay) }, { headers })
       if (day > snapshot.highestUnlockedDay) return NextResponse.json({ error: 'Este día todavía no está disponible.' }, { status: 409, headers })
@@ -103,7 +106,7 @@ export async function POST(request: Request) {
       const oversized = error instanceof Error && error.message === 'too_large'
       return NextResponse.json({ error: oversized ? 'El ajuste supera el tamaño permitido.' : 'Solicitud JSON inválida.' }, { status: oversized ? 413 : 400, headers })
     }
-    const parsed = goalPlanSchema.or(adjustmentRequestSchema).or(goalReviewSchema).safeParse(body)
+    const parsed = goalPlanSchema.or(adjustmentRequestSchema).or(goalReviewSchema).or(conversationRequest).or(followUpRequest).safeParse(body)
     if (!parsed.success) return NextResponse.json({ error: 'Completa los campos de la práctica e indica una fecha válida.' }, { status: 400, headers })
     const supabase = await createClient()
     const snapshot = await getA2ProgressSnapshot(user.id, supabase)
@@ -116,7 +119,14 @@ export async function POST(request: Request) {
     let documentType: string
     let title: string
     let entry
-    if (input.outcome === 'review') {
+    if (input.outcome === 'conversation' || input.outcome === 'followup') {
+      const result = await prepareConversation(supabase, user.id, input)
+      if ('error' in result) return NextResponse.json({ error: result.error }, { status: result.status, headers })
+      documentId = result.id
+      documentType = result.type
+      title = result.title
+      entry = result.content
+    } else if (input.outcome === 'review') {
       const current = await currentReviewItem(supabase, user.id, input.dayNumber)
       if (!current || current.sourceId !== input.sourceId) {
         return NextResponse.json({ error: 'La acción cambió. Actualiza el día antes de registrar tu revisión.' }, { status: 409, headers })
@@ -163,16 +173,16 @@ export async function POST(request: Request) {
       source_module: 'a2',
       related_day: parsed.data.dayNumber,
       source: 'user',
-      status: documentType === REVIEW_TYPE ? 'completed' : 'draft',
+      status: [REVIEW_TYPE, CONVERSATION, FOLLOW_UP].includes(documentType) ? 'completed' : 'draft',
       content,
     })
     if (error) {
       if (error.code !== '23505') throw error
       const { data: prior, error: priorError } = await supabase.from('dtc_documents')
         .select('id,content').eq('id', documentId).eq('user_id', user.id).eq('type', documentType).maybeSingle()
-      if (priorError || !prior || prior.content !== content) return NextResponse.json({ error: input.outcome === 'review' ? 'Esta acción ya tiene una revisión. Actualiza el día para leerla.' : 'Este identificador ya fue usado; vuelve a guardar el ajuste.' }, { status: 409, headers })
+      if (priorError || !prior || prior.content !== content) return NextResponse.json({ error: input.outcome === 'followup' ? 'Este seguimiento ya está cerrado. Actualiza el registro para ver el resultado.' : input.outcome === 'review' ? 'Esta acción ya tiene una revisión. Actualiza el día para leerla.' : 'Este identificador ya fue usado; vuelve a guardar el ajuste.' }, { status: 409, headers })
     }
-    return NextResponse.json({ success: true, id: documentId, [input.outcome === 'review' ? 'review' : input.outcome === 'plan' ? 'plan' : 'adjustment']: entry }, { headers })
+    return NextResponse.json({ success: true, id: documentId, [documentType === TYPE ? 'adjustment' : input.outcome]: entry }, { headers })
   } catch {
     return NextResponse.json({ error: 'No pudimos guardar el ajuste. Tu avance anterior se conserva.' }, { status: 500, headers })
   }

@@ -60,7 +60,7 @@ function harness(options = {}) {
     })
     for (const [key, value] of url.searchParams) {
       if (value.startsWith('eq.')) selected = selected.filter(row => String(row[key]) === value.slice(3))
-      if (value.startsWith('gt.')) selected = selected.filter(row => row[key] > Number(value.slice(3)))
+      if (value.startsWith('gt.')) selected = selected.filter(row => row[key] > value.slice(3))
       if (value.startsWith('lt.')) selected = selected.filter(row => row[key] < value.slice(3))
       if (value.startsWith('lte.')) selected = selected.filter(row => row[key] <= Number(value.slice(4)))
       if (value.startsWith('in.(')) selected = selected.filter(row => value.slice(4,-1).split(',').includes(String(row[key])))
@@ -81,6 +81,8 @@ function harness(options = {}) {
     '@/lib/a2/server-progress': { getA2ProgressSnapshot: async userId => { assert.equal(userId, USER); return { highestUnlockedDay: options.highestDay || 3 } } },
     '@/lib/a2/practice-adjustment': adjustment,
     '@/lib/a2/goal-context': goalContext,
+    '@/lib/a2/conversation-log': require('../lib/a2/conversation-log.ts'),
+    '@/lib/a2/server-conversations': require('../lib/a2/server-conversations.ts'),
     '@/lib/a2/goal-plan': goals,
     '@/lib/a2/goal-review': require('../lib/a2/goal-review.ts'),
     '@/lib/a2-missions-full': {},
@@ -111,6 +113,7 @@ function harness(options = {}) {
   return { rows, writes, calls, pilotCalls,
     post: async (value = base, headers = {}, raw) => inspect(await route.POST(new Request('https://synthetic.invalid/api/a2/practice-adjustments', { method: 'POST', headers: { origin: 'https://synthetic.invalid', 'content-type': 'application/json', ...headers }, body: raw ?? JSON.stringify(value) }))),
     evidence: async (day, source) => inspect(await route.GET(new Request('https://synthetic.invalid/api/a2/practice-adjustments?view=evidence&day=' + day + '&source=' + source))),
+    conversations: async () => inspect(await route.GET(new Request('https://synthetic.invalid/api/a2/practice-adjustments?view=conversations'))),
     history: async () => inspect(await route.GET(new Request('https://synthetic.invalid/api/a2/practice-adjustments?view=history'))),
     agenda: async () => inspect(await route.GET(new Request('https://synthetic.invalid/api/a2/practice-adjustments?view=reviews'))),
     goal: async (day = 3, source = '') => inspect(await route.GET(new Request('https://synthetic.invalid/api/a2/practice-adjustments?view=goal&day=' + day + (source ? '&fromReview=' + source : '')))),
@@ -422,5 +425,65 @@ test('rehearsal reads the full submitted evidence for the exact current action a
   assert.equal((await harness({ rows: h.rows }).evidence(3, base.requestId)).response.status, 404)
   assert.equal((await harness({ tables, rows:h.rows, beforeA2:true }).evidence(3, base.requestId)).response.status, 403)
   assert.equal(h.writes.length, 2)
+})
+const encounter = { outcome:'conversation', expectedOwner:USER, requestId:randomUUID(), timeZone:'America/Santiago',
+  dayNumber:3, sourceId:plan.requestId, kind:'promotion', happenedOn:'2025-11-01', note:'Acordamos revisar el alcance del cargo.',
+  followUp:{action:'Enviar el resumen de responsabilidades.', date:'2025-11-10'} }
+const evidenceTable = { a2_user_task_completions:[{user_id:USER, day:3, completed_at:'2025-10-29', submission:{ evidence:'Mi ficha de logros.', reflection:'PRIVATE_REFLECTION' }}] }
+test('real conversation and follow-up survive retries, source changes and concurrent closure', async () => {
+  const h = harness({ tables:evidenceTable })
+  await h.post(plan)
+  assert.deepEqual((await h.conversations()).body.entries, [])
+  assert.equal((await h.post(encounter)).response.status,200)
+  await h.post(base)
+  assert.equal((await h.post(encounter)).response.status,200)
+  assert.equal((await h.post({...encounter, note:'Distinto acuerdo'})).response.status,409)
+  assert.equal((await h.post({...encounter, requestId:randomUUID()})).response.status,409)
+  const [entry] = (await h.conversations()).body.entries
+  assert.equal(entry.id,encounter.requestId)
+  assert.equal(entry.objective,plan.objective)
+  assert.equal(entry.closed,null)
+  const close = {outcome:'followup',expectedOwner:USER,dayNumber:3,conversationId:entry.id,note:'Envié el resumen.'}
+  const competing = {...close,note:'Se postergó la entrega.'}
+  const responses = await Promise.all([h.post(close), h.post(competing)])
+  assert.deepEqual(responses.map(v=>v.response.status).sort(), [200,409])
+  const winner = responses[0].response.status === 200 ? close : competing
+  assert.equal((await h.post(winner)).response.status,200)
+  const final = (await h.conversations()).body.entries
+  assert.equal(final.length,1)
+  assert.equal(final[0].closed.note,winner.note)
+  assert.deepEqual(final[0].followUp,encounter.followUp)
+  assert.equal(h.writes.length,4)
+})
+test('conversations require a past or current date, own evidence and an actual follow-up to close', async () => {
+  const h = harness({tables:evidenceTable})
+  await h.post(plan)
+  for (const change of [{happenedOn:'2999-01-01',followUp:null},{happenedOn:'2025-02-30'},{timeZone:'Invalid/Zone'},{note:' '},
+    {followUp:{action:'Llamar',date:'2025-10-30'}},{followUp:{action:'',date:'2025-11-10'}},{objective:'Inventado'}]) {
+    assert.equal((await h.post({...encounter,...change})).response.status,400)
+  }
+  assert.equal((await h.post({...encounter,expectedOwner:OTHER})).response.status,409)
+  assert.equal((await h.post({...encounter,dayNumber:4})).response.status,409)
+  assert.equal((await harness({rows:h.rows}).post(encounter)).response.status,409)
+  assert.equal((await h.post({...encounter,followUp:null})).response.status,200)
+  const close = {outcome:'followup',expectedOwner:USER,dayNumber:3,conversationId:encounter.requestId,note:'Cerrado.'}
+  assert.equal((await h.post(close)).response.status,409)
+  const foreign = harness({rows:h.rows.map(row=>({...row,user_id:OTHER})),tables:evidenceTable})
+  assert.deepEqual((await foreign.conversations()).body.entries,[])
+  assert.equal((await foreign.post(close)).response.status,409)
+  assert.equal((await foreign.post(encounter)).response.status,409)
+  assert.equal((await harness({noPilot:true}).conversations()).response.status,403)
+  assert.equal((await harness({anonymous:true}).conversations()).response.status,401)
+})
+test('the conversation register includes later pages while omitting locked days', async () => {
+  const model = require('../lib/a2/conversation-log.ts')
+  const rows = Array.from({length:112},(_,i)=>({id:randomUUID(), user_id:USER, type:'a2_conversation',
+    related_day:i===0 ? 7 : 3, content:JSON.stringify(model.conversationContent({...encounter,dayNumber:i===0 ? 7 : 3},plan.objective))}))
+  const h = harness({rows, highestDay:5})
+  const result = (await h.conversations()).body
+  assert.equal(result.entries.length,111)
+  assert.equal(new Set(result.entries.map(i=>i.id)).size,111)
+  assert.ok(result.entries.every(i=>i.dayNumber===3))
+  assert.equal(h.writes.length,0)
 })
 ;(async () => { for (const { name, run } of tests) { await run() } console.log(JSON.stringify({ evidenceLevel: 'real_route_and_sdk_synthetic_http', tests: tests.length, beforeA2Denied: true, ownerHistoryRestoresDraft: true, idempotentAppendOnly: true, liveAuthOrRls: false })) })().catch(error => { console.error(error); process.exitCode = 1 })
