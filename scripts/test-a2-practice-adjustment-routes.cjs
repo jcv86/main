@@ -1,5 +1,6 @@
 // Real route + real Supabase SDK, synthetic HTTP transport. No live RLS claim.
 const assert = require('node:assert/strict')
+const { randomUUID } = require('node:crypto')
 const fs = require('node:fs')
 const ts = require('typescript')
 const { createClient: sdkClient } = require('@supabase/supabase-js')
@@ -60,6 +61,7 @@ function harness(options = {}) {
     for (const [key, value] of url.searchParams) {
       if (value.startsWith('eq.')) selected = selected.filter(row => String(row[key]) === value.slice(3))
       if (value.startsWith('gt.')) selected = selected.filter(row => row[key] > Number(value.slice(3)))
+      if (value.startsWith('lt.')) selected = selected.filter(row => row[key] < value.slice(3))
       if (value.startsWith('lte.')) selected = selected.filter(row => row[key] <= Number(value.slice(4)))
       if (value.startsWith('in.(')) selected = selected.filter(row => value.slice(4,-1).split(',').includes(String(row[key])))
     }
@@ -106,7 +108,7 @@ function harness(options = {}) {
   return { rows, writes, calls, pilotCalls,
     post: async (value = base, headers = {}, raw) => inspect(await route.POST(new Request('https://synthetic.invalid/api/a2/practice-adjustments', { method: 'POST', headers: { origin: 'https://synthetic.invalid', 'content-type': 'application/json', ...headers }, body: raw ?? JSON.stringify(value) }))),
     agenda: async () => inspect(await route.GET(new Request('https://synthetic.invalid/api/a2/practice-adjustments?view=reviews'))),
-    goal: async (day = 3) => inspect(await route.GET(new Request('https://synthetic.invalid/api/a2/practice-adjustments?view=goal&day=' + day))),
+    goal: async (day = 3, source = '') => inspect(await route.GET(new Request('https://synthetic.invalid/api/a2/practice-adjustments?view=goal&day=' + day + (source ? '&fromReview=' + source : '')))),
     get: async () => inspect(await route.GET(new Request('https://synthetic.invalid/api/a2/practice-adjustments?day=3'))),
     complete: () => completeRoute.POST(new Request('https://synthetic.invalid/api/a2/complete-day', { method: 'POST', headers: { origin: 'https://synthetic.invalid', 'content-type': 'application/json' }, body: JSON.stringify({ dayNumber: 1, submission: {} }) })),
   }
@@ -277,6 +279,66 @@ test('reviews survive completed missions and disappear from the agenda only for 
   assert.equal((await h.post({...review,dayNumber:8})).response.status,409)
   assert.equal((await h.post({...review,expectedOwner:OTHER})).response.status,409)
   assert.equal((await h.post({...review,sourceId:base.requestId,observation:' '})).response.status,400)
+})
+test('a reviewed action becomes an editable plan and keeps its original words after editing and retry', async () => {
+  const h = harness({ highestDay: 7 })
+  await h.post(plan)
+  await h.post(base)
+  const reviewed = { ...review, sourceId: base.requestId }
+  assert.equal((await h.post(reviewed)).response.status, 200)
+  const origin = { sourceId: base.requestId, dayNumber: 3, nextStep: reviewed.nextStep }
+  assert.deepEqual((await h.goal(4)).body.suggestedStep, { ...origin, objective: plan.objective, focus: plan.focus })
+  assert.equal(h.writes.length, 3)
+  const follow = { ...plan, requestId: randomUUID(), dayNumber: 4, fromReview: base.requestId,
+    nextAction: 'Grabaré la segunda respuesta y escucharé el resultado.', cue: 'Al terminar el desayuno.',
+    reviewDate: '2026-12-01', evidence: 'Una grabación de 90 segundos.' }
+  const saved = await h.post(follow)
+  assert.equal(saved.response.status, 200)
+  assert.deepEqual(saved.body.plan.origin, origin)
+  assert.equal((await h.post({ ...follow, requestId: randomUUID() })).body.id, saved.body.id)
+  assert.equal((await h.post({ ...follow, cue: 'Otra señal' })).response.status, 409)
+  assert.equal((await h.goal(4)).body.plan.nextAction, follow.nextAction)
+  assert.deepEqual((await h.agenda()).body.items.map(i => [i.day, i.date]), [[4, follow.reviewDate]])
+  assert.equal((await h.goal(5)).body.suggestedStep, null)
+  assert.deepEqual((await h.goal(5, base.requestId)).body.suggestedStep, { ...origin, objective: plan.objective, focus: plan.focus })
+  const revised = await h.post({ ...plan, requestId: randomUUID(), dayNumber: 4, editOf: saved.body.id })
+  assert.equal(revised.response.status, 200)
+  assert.deepEqual(revised.body.plan.origin, origin)
+  assert.equal(h.writes.length, 5)
+  assert.equal((await h.goal(4)).body.result, null)
+})
+test('continuation requires an earlier own review and an available day', async () => {
+  const h = harness({ highestDay: 6 })
+  await h.post(plan)
+  await h.post(review)
+  const follow = { ...plan, requestId: randomUUID(), dayNumber: 4, fromReview: plan.requestId }
+  for (const dayNumber of [2, 3, 7]) assert.equal((await h.post({ ...follow, dayNumber })).response.status, 409)
+  assert.equal((await h.goal(4, 'invalid')).response.status, 400)
+  for (const extra of [{ startEmpty: true }, { editOf: plan.requestId }, { origin: { nextStep: 'Inventado' } }]) {
+    assert.equal((await h.post({ ...follow, ...extra })).response.status, 400)
+  }
+  const foreign = harness({ highestDay: 6, rows: h.rows.map(row => ({ ...row, user_id: OTHER })) })
+  assert.equal((await foreign.goal(4, plan.requestId)).body.suggestedStep, null)
+  assert.equal((await foreign.post(follow)).response.status, 409)
+  const closed = harness({ highestDay: 6, rows: h.rows, tables: { a2_user_task_completions: [{ user_id: USER, day: 4, completed_at: '2026-11-03' }] } })
+  assert.equal((await closed.goal(4)).body.suggestedStep, null)
+  assert.equal((await closed.post(follow)).response.status, 409)
+  assert.equal((await h.post({ ...base, dayNumber: 4 })).response.status, 200)
+  assert.equal((await h.post(follow)).response.status, 409)
+  assert.equal(h.writes.length, 3)
+})
+test('concurrent first plans for a day converge to one saved choice', async () => {
+  const h = harness({ highestDay: 6 })
+  const secondId = randomUUID()
+  for (const [dayNumber, requestId] of [[2, plan.requestId], [3, secondId]]) {
+    assert.equal((await h.post({ ...plan, dayNumber, requestId })).response.status, 200)
+    assert.equal((await h.post({ ...review, dayNumber, sourceId: requestId })).response.status, 200)
+  }
+  const results = await Promise.all([plan.requestId, secondId].map(fromReview => h.post({
+    ...plan, dayNumber: 4, requestId: randomUUID(), fromReview,
+  })))
+  assert.deepEqual(results.map(result => result.response.status).sort(), [200, 409])
+  assert.equal(h.rows.filter(row => row.related_day === 4).length, 1)
 })
 test('agenda includes older days beyond a full metadata page and skips locked days and other owners',async()=>{
   const row = (i,day,date) => ({id:'00000000-0000-4000-8000-'+String(i).padStart(12,'0'), type:'a2_goal_plan',user_id:USER, related_day:day,

@@ -5,9 +5,9 @@ import { getJourneyForCurrentUser } from '@/lib/journey/service'
 import { checkA2PilotAccess } from '@/lib/a2/api-access'
 import { getA2ProgressSnapshot } from '@/lib/a2/server-progress'
 import { adjustmentRequestSchema, adjustmentContent, readAdjustmentContent } from '@/lib/a2/practice-adjustment'
-import { readDayGoal, currentReviewItem, pendingGoalReviews, reviewDocumentId, REVIEW_TYPE, PLAN_TYPE, ADJUSTMENT_TYPE as TYPE } from '@/lib/a2/goal-context'
+import { readDayGoal, canChangePlan, planForAction, firstPlanId, reviewForPlan, storedPlanById, currentReviewItem, pendingGoalReviews, reviewDocumentId, REVIEW_TYPE, PLAN_TYPE, ADJUSTMENT_TYPE as TYPE } from '@/lib/a2/goal-context'
 import { goalReviewSchema, reviewContent } from '@/lib/a2/goal-review'
-import { goalPlanContent, goalPlanSchema } from '@/lib/a2/goal-plan'
+import { goalPlanContent, goalPlanSchema, type PlanOrigin } from '@/lib/a2/goal-plan'
 
 const headers = { 'Cache-Control': 'private, no-store', 'CDN-Cache-Control': 'no-store', 'Vercel-CDN-Cache-Control': 'no-store' }
 const MAX_BODY_BYTES = 80_000
@@ -53,7 +53,9 @@ export async function GET(request: Request) {
       const snapshot = await getA2ProgressSnapshot(user.id, supabase)
       if (view === 'reviews') return NextResponse.json({ items: await pendingGoalReviews(supabase, user.id, snapshot.highestUnlockedDay) }, { headers })
       if (day > snapshot.highestUnlockedDay) return NextResponse.json({ error: 'Este día todavía no está disponible.' }, { status: 409, headers })
-      return NextResponse.json(await readDayGoal(supabase, user.id, day), { headers })
+      const from = params.get('fromReview')
+      if (from !== null && !goalReviewSchema.shape.sourceId.safeParse(from).success) return NextResponse.json({ error: 'Revisión inválida.' }, { status: 400, headers })
+      return NextResponse.json(await readDayGoal(supabase, user.id, day, from ?? undefined), { headers })
     }
     const { data, error } = await supabase.from('dtc_documents')
       .select('id,content,created_at').eq('user_id', user.id).eq('type', TYPE).eq('related_day', day)
@@ -115,10 +117,27 @@ export async function POST(request: Request) {
       title = 'Revisión de objetivo'
       entry = reviewContent({ ...input, action: current.action })
     } else if (input.outcome === 'plan') {
-      documentId = input.requestId
       documentType = PLAN_TYPE
       title = 'Plan de acción'
-      entry = goalPlanContent(input)
+      let origin: PlanOrigin | undefined
+      documentId = input.fromReview || input.startEmpty ? firstPlanId(user.id, input.dayNumber) : input.requestId
+      if (input.fromReview) {
+        const source = await reviewForPlan(supabase, user.id, input.dayNumber, input.fromReview)
+        if (!source) return NextResponse.json({ error: 'La revisión de origen no está disponible para este día.' }, { status: 409, headers })
+        origin = source
+      } else if (input.editOf) {
+        origin = (await planForAction(supabase, user.id, input.dayNumber, input.editOf))?.origin
+      }
+      entry = goalPlanContent(input, origin)
+      if (input.fromReview || input.editOf || input.startEmpty) {
+        const prior = await storedPlanById(supabase, user.id, documentId)
+        if (prior) {
+          if (prior.content === JSON.stringify(entry)) return NextResponse.json({ success: true, id: documentId, plan: entry }, { headers })
+          return NextResponse.json({ error: 'Ya hay un plan guardado para este paso. Actualiza el día para revisarlo.' }, { status: 409, headers })
+        }
+        const allowed = await canChangePlan(supabase, user.id, input.dayNumber, input.editOf)
+        if (!allowed) return NextResponse.json({ error: 'La práctica cambió. Actualiza el día para ver su estado actual.' }, { status: 409, headers })
+      }
     } else {
       documentId = input.requestId
       documentType = TYPE

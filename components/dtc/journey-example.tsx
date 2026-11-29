@@ -1,10 +1,12 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ReviewAgenda, ReviewReceipt } from '@/components/journey/goal-review'
 import type { GoalAssessment } from '@/lib/a2/goal-review'
 import { GoalGuidance } from '@/components/journey/goal-guidance'
-import type { DayGoal } from '@/lib/a2/goal-plan'
+import { goalPlanContent, type DayGoal, type GoalPlan, type SuggestedStep } from '@/lib/a2/goal-plan'
+import { PlanEditor } from '@/components/journey/plan-editor'
+import { Button } from '@/components/ui/button'
 import { JourneyNextStep } from '@/components/journey/journey-next-step'
 import { buildJourneyFlow, type FlowInput } from '@/lib/journey/flow'
 
@@ -35,14 +37,47 @@ const examples: Example[] = [
 ]
 
 const exampleReview: GoalAssessment = {
-  sourceId: 'example-day-3', progress: 'partial', action: 'Ensayar dos respuestas para mi entrevista de analista.',
+  sourceId: '00000000-0000-4000-8000-000000000003', progress: 'partial', action: 'Ensayar dos respuestas para mi entrevista de analista.',
   observation: 'Grabé la primera respuesta. Al escucharla, vi que expliqué mi tarea y omití el resultado del proyecto.',
   nextStep: 'El martes volveré a grabarla incorporando el resultado antes de ensayar la segunda.',
+}
+
+const exampleStep: SuggestedStep = {
+  sourceId: exampleReview.sourceId, dayNumber: 3, nextStep: exampleReview.nextStep,
+  objective: examples[1].goal, focus: 'interview',
+}
+
+function ExampleContinuation() {
+  const [editing, setEditing] = useState(false)
+  const [plan, setPlan] = useState<GoalPlan | null>(null)
+  const context = { owner: exampleReview.sourceId, sourceId: null, plan, adjustment: null, declared: null, result: null }
+  if (editing) return <PlanEditor day={7} context={context} continuation={exampleStep} onClose={() => setEditing(false)}
+    save={async input => ({ plan: goalPlanContent(input, exampleStep), id: input.requestId })}
+    onSaved={value => { setPlan(value); setEditing(false) }} submitLabel="Guardar en este ejemplo" />
+  if (plan) return <div className="space-y-4 rounded-xl border border-border bg-card p-5">
+    <p role="status" className="font-semibold">Plan del día 7 guardado en este ejemplo.</p>
+    <GoalGuidance context={context} today="2026-11-29" />
+    <Button type="button" variant="outline" onClick={() => setPlan(null)}>Volver a probar</Button>
+  </div>
+  return <div className="space-y-3"><ReviewReceipt value={exampleReview} />
+    <Button type="button" onClick={() => setEditing(true)}>Preparar el día 7 con este paso</Button>
+  </div>
 }
 
 export function JourneyExample() {
   const [selected, setSelected] = useState(0)
   const [showReview, setShowReview] = useState(false)
+  useEffect(() => {
+    function followLink() {
+      if (window.location.hash === '#continuar-mi-plan') {
+        setSelected(examples.findIndex(item => item.label === 'Revisar mi avance'))
+        setShowReview(true)
+      }
+    }
+    followLink()
+    window.addEventListener('hashchange', followLink)
+    return () => window.removeEventListener('hashchange', followLink)
+  }, [])
   const example = examples[selected]
   const context: DayGoal | null = example.goal ? { declared: { source: 'Conozcámonos 2', text: example.goal }, plan: null, adjustment: null, result: null } : null
   return (
@@ -59,11 +94,11 @@ export function JourneyExample() {
           </button>
         ))}
       </div>
-      <div className="space-y-4" aria-live="polite" aria-atomic="true">
+      <div id="continuar-mi-plan" className="scroll-mt-20 space-y-4">
         <JourneyNextStep flow={example.flow} example />
         {example.label === 'Revisar mi avance' && <div className="space-y-3">
           <p className="text-sm text-muted-foreground">En este ejemplo estás en el día 7. Hoy toca revisar una acción que elegiste el día 3.</p>
-          {showReview ? <ReviewReceipt value={exampleReview} /> :
+          {showReview ? <ExampleContinuation /> :
             <ReviewAgenda items={[{ day: 3, sourceId: exampleReview.sourceId, action: exampleReview.action, date: '2026-11-29' }]} today="2026-11-29" onSelect={() => setShowReview(true)} />}
         </div>}
         {context && <div className="rounded-xl border border-border bg-card p-5 sm:p-6"><GoalGuidance context={context} today="" /></div>}

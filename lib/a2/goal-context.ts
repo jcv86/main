@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { createClient } from '@/lib/supabase/server'
-import { dayGoal, declaredGoal, readStoredPlan } from './goal-plan'
+import { dayGoal, declaredGoal, readStoredPlan, type PlanOrigin, type SuggestedStep } from './goal-plan'
 import { readAdjustmentContent } from './practice-adjustment'
 import { readReview, type ReviewItem } from './goal-review'
 
@@ -10,10 +10,65 @@ export const REVIEW_TYPE = 'a2_goal_review'
 const actions = [PLAN_TYPE, ADJUSTMENT_TYPE]
 type Client = Awaited<ReturnType<typeof createClient>>
 
-// The document primary key makes concurrent reviews of the same action idempotent.
-export function reviewDocumentId(owner: string, sourceId: string) {
-  const hex = createHash('sha256').update([REVIEW_TYPE, owner, sourceId].join(':')).digest('hex')
+// Stable document ids let the primary key arbitrate concurrent submissions.
+function derivedDocumentId(kind: string, owner: string, sourceId: string) {
+  const hex = createHash('sha256').update([kind, owner, sourceId].join(':')).digest('hex')
   return [hex.slice(0, 8), hex.slice(8, 12), '8' + hex.slice(13, 16), 'a' + hex.slice(17, 20), hex.slice(20, 32)].join('-')
+}
+
+export function reviewDocumentId(owner: string, sourceId: string) {
+  return derivedDocumentId(REVIEW_TYPE, owner, sourceId)
+}
+
+export function firstPlanId(owner: string, day: number) {
+  return derivedDocumentId('a2_first_daily_plan', owner, String(day))
+}
+
+export async function reviewForPlan(client: Client, owner: string, day: number, sourceId?: string): Promise<PlanOrigin | null> {
+  let query = client.from('dtc_documents').select('id,related_day,content').eq('user_id', owner).eq('type', REVIEW_TYPE)
+    .gt('related_day', 0).lt('related_day', day)
+  if (sourceId) query = query.eq('id', reviewDocumentId(owner, sourceId))
+  const { data, error } = await query.order('created_at', { ascending: false }).order('id', { ascending: false }).limit(1).maybeSingle()
+  if (error) throw error
+  const review = readReview(data?.content)
+  if (!review || data.id !== reviewDocumentId(owner, review.sourceId)) return null
+  return { sourceId: review.sourceId, dayNumber: data.related_day, nextStep: review.nextStep }
+}
+
+export async function planForAction(client: Client, owner: string, day: number, id: string) {
+  const source = await client.from('dtc_documents').select('type,content,created_at').eq('user_id', owner)
+    .eq('related_day', day).eq('id', id).maybeSingle()
+  if (source.error) throw source.error
+  let plan = source.data?.type === PLAN_TYPE ? readStoredPlan(source.data.content) : null
+  if (source.data?.type === ADJUSTMENT_TYPE) {
+    const before = await client.from('dtc_documents').select('content').eq('user_id', owner).eq('related_day', day)
+      .eq('type', PLAN_TYPE).lt('created_at', source.data.created_at).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(1).maybeSingle()
+    if (before.error) throw before.error
+    plan = readStoredPlan(before.data?.content)
+  }
+  return plan
+}
+
+async function suggestFromReview(client: Client, owner: string, origin: PlanOrigin): Promise<SuggestedStep> {
+  const plan = await planForAction(client, owner, origin.dayNumber, origin.sourceId)
+  return plan ? { ...origin, objective: plan.objective, focus: plan.focus } : origin
+}
+
+export async function storedPlanById(client: Client, owner: string, id: string) {
+  const { data, error } = await client.from('dtc_documents').select('content,related_day').eq('id', id)
+    .eq('user_id', owner).eq('type', PLAN_TYPE).maybeSingle()
+  if (error) throw error
+  return data
+}
+
+export async function canChangePlan(client: Client, owner: string, day: number, editOf?: string) {
+  const [action, completion] = await Promise.all([
+    latestSource(client, owner, day),
+    client.from('a2_user_task_completions').select('day').eq('user_id', owner).eq('day', day)
+      .not('completed_at', 'is', null).limit(1).maybeSingle(),
+  ])
+  if (action.error || completion.error) throw action.error || completion.error
+  return !completion.data && (editOf ? action.data?.id === editOf : !action.data)
 }
 
 function latestSource(client: Client, owner: string, day: number) {
@@ -33,7 +88,7 @@ export async function currentReviewItem(client: Client, owner: string, day: numb
   return reviewItem(data)
 }
 
-export async function readDayGoal(client: Client, userId: string, day: number) {
+export async function readDayGoal(client: Client, userId: string, day: number, requestedSource?: string) {
   const latestForm = (table: string) => client.from(table).select('responses').eq('user_id', userId)
     .not('completed_at', 'is', null).order('completed_at', { ascending: false }).order('id', { ascending: false }).limit(1).maybeSingle()
   const [c1, c2, plan, active, completion, history] = await Promise.all([
@@ -55,7 +110,19 @@ export async function readDayGoal(client: Client, userId: string, day: number) {
   if (saved?.error) throw saved.error
   const review = readReview(saved?.data?.content)
   const previous = (history.data || []).map(row => readReview(row.content)).filter(review => review && review.sourceId !== item?.sourceId).slice(0, 5)
-  return { ...context, previous, owner: userId, sourceId: item?.sourceId ?? null, review: review && review.sourceId === item?.sourceId ? review : null }
+  let suggestedStep: SuggestedStep | null = null
+  if (day > 1 && !active.data && !completion.data) {
+    const origin = await reviewForPlan(client, userId, day, requestedSource)
+    if (origin) {
+      // An explicit choice may repeat a step. An automatic suggestion is shown only until first used.
+      const priorDays = Array.from({ length: day - origin.dayNumber - 1 }, (_, index) => firstPlanId(userId, origin.dayNumber + index + 1))
+      const prior = !requestedSource && priorDays.length ? await client.from('dtc_documents').select('content').eq('user_id', userId)
+        .eq('type', PLAN_TYPE).in('id', priorDays) : null
+      if (prior?.error) throw prior.error
+      if (!prior?.data?.some(row => readStoredPlan(row.content)?.origin?.sourceId === origin.sourceId)) suggestedStep = await suggestFromReview(client, userId, origin)
+    }
+  }
+  return { ...context, previous, suggestedStep, owner: userId, sourceId: item?.sourceId ?? null, review: review && review.sourceId === item?.sourceId ? review : null }
 }
 
 export async function pendingGoalReviews(client: Client, owner: string, unlocked: number) {

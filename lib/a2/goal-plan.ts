@@ -32,10 +32,16 @@ const planFields = z.object({
   nextAction: z.string().trim().min(1).max(2000), cue: z.string().trim().min(1).max(500),
   evidence: z.string().trim().min(1).max(1000), reviewDate: z.iso.date(),
 })
-export const goalPlanSchema = planFields.extend({ requestId: z.uuid(), expectedOwner: z.uuid() }).strict()
-export type GoalPlan = z.infer<typeof planFields>
-export function goalPlanContent(input: GoalPlan) {
-  return { version: 1, ...planFields.parse(input) }
+const originFields = z.object({ sourceId: z.uuid(), dayNumber: z.number().int().min(1).max(90), nextStep: z.string().trim().min(1).max(1000) })
+export type PlanOrigin = z.infer<typeof originFields>
+export type SuggestedStep = PlanOrigin & { objective?: string; focus?: GoalFocus }
+const storedPlan = planFields.extend({ origin: originFields.optional() })
+export const goalPlanSchema = planFields.extend({
+  requestId: z.uuid(), expectedOwner: z.uuid(), fromReview: z.uuid().optional(), editOf: z.uuid().optional(), startEmpty: z.literal(true).optional(),
+}).strict().refine(input => [input.fromReview, input.editOf, input.startEmpty].filter(Boolean).length <= 1)
+export type GoalPlan = z.infer<typeof storedPlan>
+export function goalPlanContent(input: GoalPlan, origin?: PlanOrigin) {
+  return { version: 1, ...planFields.parse(input), ...(origin ? { origin: originFields.parse(origin) } : {}) }
 }
 
 export type DeclaredGoal = { text: string; source: 'Conozcámonos 1' | 'Conozcámonos 2' }
@@ -52,8 +58,8 @@ export type DayGoal = { declared: DeclaredGoal | null; plan: GoalPlan | null; ad
 export function readStoredPlan(content: unknown): GoalPlan | null {
   try {
     const raw = typeof content === 'string' ? JSON.parse(content) : content
-    const parsed = planFields.extend({ version: z.literal(1) }).safeParse(raw)
-    return parsed.success ? planFields.parse(parsed.data) : null
+    const parsed = storedPlan.extend({ version: z.literal(1) }).safeParse(raw)
+    return parsed.success ? storedPlan.parse(parsed.data) : null
   } catch { return null }
 }
 export function dayGoal(declared: DeclaredGoal | null, planRow?: StoredEntry | null, adjustmentRow?: StoredEntry | null, completion?: { submission: unknown; completed_at: string } | null): DayGoal {

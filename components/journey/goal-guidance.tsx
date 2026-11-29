@@ -11,6 +11,8 @@ export function GoalGuidance({ context, today, reviewed = false }: { context: Da
       <blockquote className="mt-1 border-l-2 border-primary pl-3 text-lg font-medium">{objective}</blockquote></div>}
     {current ? <>
       <div><h3 className="text-sm font-semibold">{adjustment ? 'Acción que ajustaste' : 'Acción que elegiste'}</h3><p>{current.nextAction}</p></div>
+      {plan?.origin && !adjustment && <details className="text-sm"><summary className="min-h-11 cursor-pointer py-2 font-medium">Origen del plan · Revisión del día {plan.origin.dayNumber}</summary>
+        <p className="border-l-2 border-primary pl-3">{plan.origin.nextStep}</p></details>}
       {adjustment ? <p className="text-sm text-muted-foreground">Motivo del ajuste · {adjustment.barrier}</p> : plan && <dl className="grid gap-3 text-sm sm:grid-cols-2">
         <div><dt className="font-semibold">Cuándo la harás</dt><dd>{plan.cue}</dd></div>
         <div><dt className="font-semibold">Qué vas a revisar</dt><dd>{plan.evidence}</dd></div>
