@@ -5,8 +5,9 @@ import { getJourneyForCurrentUser } from '@/lib/journey/service'
 import { checkA2PilotAccess } from '@/lib/a2/api-access'
 import { getA2ProgressSnapshot } from '@/lib/a2/server-progress'
 import { adjustmentRequestSchema, adjustmentContent, readAdjustmentContent } from '@/lib/a2/practice-adjustment'
+import { readDayGoal, PLAN_TYPE, ADJUSTMENT_TYPE as TYPE } from '@/lib/a2/goal-context'
+import { goalPlanContent, goalPlanSchema } from '@/lib/a2/goal-plan'
 
-const TYPE = 'a2_practice_adjustment'
 const headers = { 'Cache-Control': 'private, no-store', 'CDN-Cache-Control': 'no-store', 'Vercel-CDN-Cache-Control': 'no-store' }
 const MAX_BODY_BYTES = 80_000
 
@@ -43,6 +44,13 @@ export async function GET(request: Request) {
     const day = Number(new URL(request.url).searchParams.get('day'))
     if (!Number.isInteger(day) || day < 1 || day > 90) return NextResponse.json({ error: 'Día inválido' }, { status: 400, headers })
     const supabase = await createClient()
+    if (new URL(request.url).searchParams.get('view') === 'goal') {
+      const journey = await getJourneyForCurrentUser()
+      if (!journey || journey.user.id !== user.id || !journey.access.a2) return NextResponse.json({ error: 'Tu Ruta aún no está habilitada.' }, { status: 403, headers })
+      const snapshot = await getA2ProgressSnapshot(user.id, supabase)
+      if (day > snapshot.highestUnlockedDay) return NextResponse.json({ error: 'Este día todavía no está disponible.' }, { status: 409, headers })
+      return NextResponse.json(await readDayGoal(supabase, user.id, day), { headers })
+    }
     const { data, error } = await supabase.from('dtc_documents')
       .select('id,content,created_at').eq('user_id', user.id).eq('type', TYPE).eq('related_day', day)
       .order('created_at', { ascending: false }).limit(10)
@@ -80,18 +88,24 @@ export async function POST(request: Request) {
       const oversized = error instanceof Error && error.message === 'too_large'
       return NextResponse.json({ error: oversized ? 'El ajuste supera el tamaño permitido.' : 'Solicitud JSON inválida.' }, { status: oversized ? 413 : 400, headers })
     }
-    const parsed = adjustmentRequestSchema.safeParse(body)
-    if (!parsed.success) return NextResponse.json({ error: 'Indica qué conservarás, una próxima acción y una fecha válida.' }, { status: 400, headers })
+    const parsed = goalPlanSchema.or(adjustmentRequestSchema).safeParse(body)
+    if (!parsed.success) return NextResponse.json({ error: 'Completa los campos de la práctica e indica una fecha válida.' }, { status: 400, headers })
     const supabase = await createClient()
     const snapshot = await getA2ProgressSnapshot(user.id, supabase)
     if (parsed.data.dayNumber > snapshot.highestUnlockedDay) return NextResponse.json({ error: 'Este día todavía no está disponible.' }, { status: 409, headers })
-    const content = JSON.stringify(adjustmentContent(parsed.data))
+    if (parsed.data.outcome === 'plan' && parsed.data.expectedOwner !== user.id) {
+      return NextResponse.json({ error: 'La cuenta cambió. Vuelve a abrir tu práctica.' }, { status: 409, headers })
+    }
+    const isPlan = parsed.data.outcome === 'plan'
+    const documentType = isPlan ? PLAN_TYPE : TYPE
+    const entry = parsed.data.outcome === 'plan' ? goalPlanContent(parsed.data) : adjustmentContent(parsed.data)
+    const content = JSON.stringify(entry)
     // Append only. Never update completions, XP or an earlier adjustment.
     const { error } = await supabase.from('dtc_documents').insert({
       id: parsed.data.requestId,
       user_id: user.id,
-      title: `Ajuste de práctica · Día ${parsed.data.dayNumber}`,
-      type: TYPE,
+      title: `${isPlan ? 'Plan de acción' : 'Ajuste de práctica'} · Día ${parsed.data.dayNumber}`,
+      type: documentType,
       source_module: 'a2',
       related_day: parsed.data.dayNumber,
       source: 'user',
@@ -101,10 +115,10 @@ export async function POST(request: Request) {
     if (error) {
       if (error.code !== '23505') throw error
       const { data: prior, error: priorError } = await supabase.from('dtc_documents')
-        .select('id,content').eq('id', parsed.data.requestId).eq('user_id', user.id).eq('type', TYPE).maybeSingle()
+        .select('id,content').eq('id', parsed.data.requestId).eq('user_id', user.id).eq('type', documentType).maybeSingle()
       if (priorError || !prior || prior.content !== content) return NextResponse.json({ error: 'Este identificador ya fue usado; vuelve a guardar el ajuste.' }, { status: 409, headers })
     }
-    return NextResponse.json({ success: true, id: parsed.data.requestId, adjustment: adjustmentContent(parsed.data) }, { headers })
+    return NextResponse.json({ success: true, id: parsed.data.requestId, ...(isPlan ? { plan: entry } : { adjustment: entry }) }, { headers })
   } catch {
     return NextResponse.json({ error: 'No pudimos guardar el ajuste. Tu avance anterior se conserva.' }, { status: 500, headers })
   }

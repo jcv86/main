@@ -452,7 +452,7 @@ export function A2DayPageTemplate({
 
         <A2RouteContextCard adaptation={dayState.adaptation} />
 
-        <A2PracticeAdjustment key={`${dayState.draftScope}:${dayNumber}`} dayNumber={dayNumber} draftScope={dayState.draftScope} draft={needsEvidence ? submission : undefined} onRestoreDraft={needsEvidence ? (saved) => setSubmission(normalizeA2MissionSubmission(mission, saved)) : undefined} />
+        <A2PracticeAdjustment completed={isCompleted} key={`${dayState.draftScope}:${dayNumber}`} dayNumber={dayNumber} draftScope={dayState.draftScope} draft={needsEvidence ? submission : undefined} onRestoreDraft={needsEvidence ? (saved) => setSubmission(normalizeA2MissionSubmission(mission, saved)) : undefined} />
 
         <div id="a2-deliverable" tabIndex={-1} />
         {specializedChildren ? (

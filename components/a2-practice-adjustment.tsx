@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { A2_BARRIERS, adjustmentContent, adjustmentRequestSchema, type A2Barrier, type A2AdjustmentRequest } from '@/lib/a2/practice-adjustment'
+import { GoalWorkspace } from '@/components/journey/goal-workspace'
 import type { A2MissionSubmission } from '@/lib/a2/day-submission'
 
 type Saved = ReturnType<typeof adjustmentContent> & { id: string; createdAt?: string }
 const field = 'w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-sm text-white'
 
-export function A2PracticeAdjustment({ dayNumber, draftScope, draft, onRestoreDraft }: { dayNumber: number; draftScope: string; draft?: A2MissionSubmission; onRestoreDraft?: (draft: A2MissionSubmission) => void }) {
+export function A2PracticeAdjustment({ dayNumber, draftScope, draft, completed, onRestoreDraft }: { dayNumber: number; completed: boolean; draftScope: string; draft?: A2MissionSubmission; onRestoreDraft?: (draft: A2MissionSubmission) => void }) {
   const [outcome, setOutcome] = useState<A2AdjustmentRequest['outcome'] | null>(null)
   const [barrier, setBarrier] = useState<A2Barrier>('time')
   const [retainedWork, setRetainedWork] = useState('')
@@ -18,6 +19,7 @@ export function A2PracticeAdjustment({ dayNumber, draftScope, draft, onRestoreDr
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [goalRevision, setGoalRevision] = useState(0)
   const pendingRequest = useRef<A2AdjustmentRequest | null>(null)
   const draftKey = `dtc:a2:${draftScope}:adjustment:${dayNumber}`
 
@@ -59,6 +61,7 @@ export function A2PracticeAdjustment({ dayNumber, draftScope, draft, onRestoreDr
       if (!response.ok) throw new Error(data.error || 'No pudimos guardar el ajuste.')
       setHistory((current) => [{ ...data.adjustment, id: data.id }, ...current.filter((item) => item.id !== data.id)].slice(0, 10))
       pendingRequest.current = null
+      setGoalRevision(previous => previous + 1)
       try { window.localStorage.removeItem(draftKey) } catch { /* Saved in the account. */ }
       setNotice('Ajuste guardado en tu cuenta. Los entregables y días completados se conservan.')
       setOutcome(null)
@@ -66,7 +69,9 @@ export function A2PracticeAdjustment({ dayNumber, draftScope, draft, onRestoreDr
     finally { setSaving(false) }
   }
 
-  return <section className="space-y-4 rounded-2xl border border-cyan-500/25 bg-slate-950/50 p-5">
+  return <>
+    <GoalWorkspace day={dayNumber} inMission completed={completed} revision={goalRevision} />
+    <section id="revisar-practica" className="scroll-mt-24 space-y-4 rounded-2xl border border-cyan-500/25 bg-slate-950/50 p-5">
     <div><h2 className="font-semibold text-white">¿Cómo va tu práctica?</h2><p className="mt-1 text-sm text-slate-400">Puedes guardar lo realizado o ajustar la acción a una barrera real. El calendario orienta; conserva tu ritmo y tus evidencias.</p></div>
     <div className="flex flex-wrap gap-2">
       <Button variant="outline" onClick={() => { setOutcome(null); document.getElementById('a2-deliverable')?.focus(); document.getElementById('a2-deliverable')?.scrollIntoView({ behavior: 'smooth' }) }}>HECHO · Ir al entregable</Button>
@@ -84,5 +89,6 @@ export function A2PracticeAdjustment({ dayNumber, draftScope, draft, onRestoreDr
     {error && <p role="alert" className="text-sm text-amber-200">{error}</p>}
     {notice && <p role="status" className="text-sm text-emerald-200">{notice}</p>}
     {history.length > 0 && <details className="text-sm text-slate-300"><summary className="cursor-pointer">Ajustes guardados de este día ({history.length})</summary><ol className="mt-3 space-y-3">{history.map((item) => <li key={item.id} className="rounded-lg border border-slate-800 p-3"><p className="font-medium">{item.outcome === 'could_not' ? 'NO PUDE' : 'CAMBIAR'} · {A2_BARRIERS[item.barrier].label}</p><p className="mt-1">Conservo: {item.retainedWork}</p><p className="mt-1">Siguiente acción: {item.nextAction}</p><p className="mt-1 text-slate-400">Revisión: {item.reviewDate}</p>{item.draft && onRestoreDraft && <Button className="mt-3" variant="outline" size="sm" onClick={() => { onRestoreDraft(item.draft!); setNotice('Recuperaste el trabajo guardado en este ajuste. Puedes continuar y guardar el entregable cuando esté listo.') }}>Recuperar trabajo de este ajuste</Button>}</li>)}</ol></details>}
-  </section>
+    </section>
+  </>
 }

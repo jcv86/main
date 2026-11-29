@@ -4,6 +4,8 @@ const fs = require('node:fs')
 const ts = require('typescript')
 const { createClient: sdkClient } = require('@supabase/supabase-js')
 const adjustment = require('../lib/a2/practice-adjustment.ts')
+const goals = require('../lib/a2/goal-plan.ts')
+const goalContext = require('../lib/a2/goal-context.ts')
 const USER = '00000000-0000-4000-8000-000000000001'
 const OTHER = '00000000-0000-4000-8000-000000000002'
 const ID = '00000000-0000-4000-8000-000000000701'
@@ -29,20 +31,25 @@ function harness(options = {}) {
       if (options.pilotError) return json({ code: 'XX003', message: 'PRIVATE_PILOT_DETAIL' }, 500)
       return json(Object.hasOwn(options, 'pilotData') ? options.pilotData : [{ allowed: !options.noPilot, access_kind: 'invited', membership_id: ID }])
     }
-    assert.equal(url.pathname, '/rest/v1/dtc_documents')
+    const table = url.pathname.slice('/rest/v1/'.length)
+    assert.ok(['dtc_documents', 'canon_conozcamonos_1_responses', 'canon_conozcamonos_2_responses', 'a2_user_task_completions'].includes(table))
     calls.push({ method: init.method, params: [...url.searchParams] })
     if (init.method === 'POST') {
       if (options.writeError) return json({ code: 'XX001', message: 'PRIVATE_WRITE_DETAIL' }, 500)
       const row = JSON.parse(init.body)
+      assert.equal(table, 'dtc_documents')
       assert.equal(row.user_id, USER)
       if (rows.some(existing => existing.id === row.id)) return json({ code: '23505', message: 'PRIVATE_DUPLICATE_DETAIL' }, 409)
-      rows.push({ ...row, created_at: '2026-11-02T12:00:00Z' }); writes.push(row)
+      rows.push({ ...row, created_at: new Date(Date.UTC(2026, 10, 2, 12, 0, rows.length)).toISOString() }); writes.push(row)
       if (options.loseResponse && !lost) { lost = true; throw Error('PRIVATE_NETWORK_DETAIL') }
       return json(null, 201)
     }
     assert.equal(url.searchParams.get('user_id'), 'eq.' + USER)
     if (options.readError) return json({ code: 'XX002', message: 'PRIVATE_READ_DETAIL' }, 500)
-    let selected = rows.filter(row => row.user_id === USER)
+    let selected = (table === 'dtc_documents' ? rows : options.tables?.[table] || []).filter(row => row.user_id === USER)
+    if (url.searchParams.get('completed_at') === 'not.is.null') selected = selected.filter(row => row.completed_at != null)
+    const sortColumn = url.searchParams.get('order')?.split('.')[0]
+    if (sortColumn) selected.sort((left, right) => String(right[sortColumn]).localeCompare(String(left[sortColumn])))
     for (const [key, value] of url.searchParams) if (value.startsWith('eq.')) selected = selected.filter(row => String(row[key]) === value.slice(3))
     if (url.searchParams.has('limit')) selected = selected.slice(0, Number(url.searchParams.get('limit')))
     const columns = url.searchParams.get('select').split(',')
@@ -56,6 +63,8 @@ function harness(options = {}) {
     '@/lib/journey/service': { getJourneyForCurrentUser: async () => ({ user: { id: options.wrongJourneyOwner ? OTHER : USER }, access: { a2: !options.beforeA2 } }) },
     '@/lib/a2/server-progress': { getA2ProgressSnapshot: async userId => { assert.equal(userId, USER); return { highestUnlockedDay: options.highestDay || 3 } } },
     '@/lib/a2/practice-adjustment': adjustment,
+    '@/lib/a2/goal-context': goalContext,
+    '@/lib/a2/goal-plan': goals,
     '@/lib/a2-missions-full': {},
     '@/lib/a3-checkpoint-map': {},
     '@/lib/a2/horizon': {},
@@ -83,6 +92,7 @@ function harness(options = {}) {
   }
   return { rows, writes, calls, pilotCalls,
     post: async (value = base, headers = {}, raw) => inspect(await route.POST(new Request('https://synthetic.invalid/api/a2/practice-adjustments', { method: 'POST', headers: { origin: 'https://synthetic.invalid', 'content-type': 'application/json', ...headers }, body: raw ?? JSON.stringify(value) }))),
+    goal: async (day = 3) => inspect(await route.GET(new Request('https://synthetic.invalid/api/a2/practice-adjustments?view=goal&day=' + day))),
     get: async () => inspect(await route.GET(new Request('https://synthetic.invalid/api/a2/practice-adjustments?day=3'))),
     complete: () => completeRoute.POST(new Request('https://synthetic.invalid/api/a2/complete-day', { method: 'POST', headers: { origin: 'https://synthetic.invalid', 'content-type': 'application/json' }, body: JSON.stringify({ dayNumber: 1, submission: {} }) })),
   }
@@ -165,6 +175,68 @@ test('persistence and history errors stay errors', async () => {
   const h = harness({ writeError: true, readError: true })
   assert.equal((await h.post()).response.status, 500)
   assert.equal((await h.get()).response.status, 500)
+  assert.equal(h.writes.length, 0)
+})
+const plan = { expectedOwner: USER, requestId: '00000000-0000-4000-8000-000000000710', dayNumber: 3, outcome: 'plan', objective: 'Conseguir un ascenso', focus: 'promotion', nextAction: 'Reuniré dos logros del proyecto.', cue: 'Al terminar mi reunión de equipo.', evidence: 'Lista de logros con sus fuentes.', reviewDate: '2026-11-09' }
+test('same progress, different goals and ambiguous language', async () => {
+  assert.equal(goals.suggestFocus('Quiero ensayar una entrevista'), 'interview')
+  assert.equal(goals.suggestFocus(plan.objective), 'promotion')
+  assert.equal(goals.suggestFocus('Preparar entrevistas y lograr un ascenso'), 'other')
+  assert.equal(goals.suggestFocus('No quiero cambiar de trabajo'), 'other')
+  assert.equal(goals.suggestFocus(''), 'other')
+  assert.notEqual(goals.GOAL_FOCUS.interview.evidence, goals.GOAL_FOCUS.promotion.evidence)
+  assert.equal(goals.planFeedback({ nextAction:'Mejorar', cue:'Cuando pueda', evidence:'Sentirme mejor' }).length, 3)
+  assert.deepEqual(goals.planFeedback(plan), [])
+  assert.equal(goals.reviewLabel(plan.reviewDate, plan.reviewDate), 'Hoy toca revisar tu avance')
+  assert.match(goals.reviewLabel(plan.reviewDate, '2026-11-10'), /pendiente/)
+  assert.match(goals.reviewLabel(plan.reviewDate, '2026-11-08'), /Próxima revisión/)
+})
+test('only completed answers and real submitted evidence reach the goal workspace', async () => {
+  const forms = { canon_conozcamonos_1_responses: [
+    { user_id: USER, responses: { 4: 'Mi objetivo inicial' }, completed_at: '2026-11-01' },
+    { user_id: OTHER, responses: { 4: 'PRIVATE_OTHER_GOAL' }, completed_at: '2026-11-04' },
+  ], canon_conozcamonos_2_responses: [{ user_id: USER, completed_at: null, responses: { 1: 'PRIVATE_DRAFT' } }] }
+  const h = harness({ tables: forms })
+  assert.deepEqual((await h.goal()).body.declared, { text: 'Mi objetivo inicial', source: 'Conozcámonos 1' })
+  forms.canon_conozcamonos_2_responses.push({ user_id: USER, completed_at: '2026-11-08', responses: { 1: 'Mi objetivo actual', 7: 'PRIVATE_BARRIERS' } })
+  assert.equal((await h.goal()).body.declared.text, 'Mi objetivo actual')
+  assert.equal((await h.goal()).body.result, null)
+  forms.a2_user_task_completions = [{ user_id: USER, day: 3, submission: { evidence: 'Grabé un ensayo.', reflection: 'PRIVATE_REFLECTION' }, completed_at: '2026-11-09' }]
+  assert.deepEqual((await h.goal()).body.result, { evidence: 'Grabé un ensayo.' })
+  assert.equal(h.writes.length, 0)
+})
+test('plan survives reload and retry; latest adjustment overrides the prior action until revised', async () => {
+  const h = harness()
+  assert.equal((await h.post(plan)).response.status, 200)
+  assert.equal((await h.post(plan)).response.status, 200)
+  assert.equal(h.writes.length, 1)
+  assert.equal((await h.post({ ...plan, expectedOwner: OTHER })).response.status, 409)
+  assert.ok(!Object.hasOwn((await h.goal()).body.plan, 'expectedOwner'))
+  assert.equal((await h.goal()).body.plan.cue, plan.cue)
+  assert.equal((await h.get()).body.adjustments.length, 0)
+  assert.equal((await h.post(base)).response.status, 200)
+  const changed = (await h.goal()).body
+  assert.deepEqual(changed.adjustment, { nextAction: base.nextAction, reviewDate: base.reviewDate, barrier: adjustment.A2_BARRIERS.time.label })
+  assert.equal(changed.plan.objective, plan.objective)
+  assert.ok(!JSON.stringify(changed).includes('completedInstructions'))
+  assert.equal((await h.post({ ...plan, requestId: '00000000-0000-4000-8000-000000000711', cue: 'Mañana temprano.' })).response.status, 200)
+  const revised = (await h.goal()).body
+  assert.equal(revised.plan.cue, 'Mañana temprano.')
+  assert.equal(revised.adjustment, null)
+  assert.equal(revised.result, null)
+})
+test('a locked day, a private read failure, and incomplete plans never produce fake progress', async () => {
+  for (const [options, expected] of [[{ anonymous: true }, 401], [{ noPilot:true },403], [{beforeA2:true},403], [{highestDay:2},409]]) {
+    const h = harness(options)
+    assert.equal((await h.goal()).response.status, expected)
+    assert.equal((await h.post(plan)).response.status, expected)
+    assert.equal(h.calls.length, 0)
+  }
+  const h = harness({ readError: true })
+  assert.notEqual((await h.goal()).response.status, 200)
+  for (const invalid of [{ evidence: ' ' }, { focus: 'invented' }, { reviewDate:'2026-02-30' }, { user_id: OTHER }]) {
+    assert.equal((await h.post({ ...plan, ...invalid })).response.status, 400)
+  }
   assert.equal(h.writes.length, 0)
 })
 ;(async () => { for (const { name, run } of tests) { await run() } console.log(JSON.stringify({ evidenceLevel: 'real_route_and_sdk_synthetic_http', tests: tests.length, beforeA2Denied: true, ownerHistoryRestoresDraft: true, idempotentAppendOnly: true, liveAuthOrRls: false })) })().catch(error => { console.error(error); process.exitCode = 1 })

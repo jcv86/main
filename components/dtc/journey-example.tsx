@@ -1,6 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import { GoalGuidance } from '@/components/journey/goal-guidance'
+import type { DayGoal } from '@/lib/a2/goal-plan'
 import { JourneyNextStep } from '@/components/journey/journey-next-step'
 import { buildJourneyFlow, type FlowInput } from '@/lib/journey/flow'
 
@@ -20,19 +22,24 @@ const firstWeek: FlowInput = {
   currentModule: 'A2', highestA2DayUnlocked: 7, completedA2Days: [1, 2, 3, 4, 5, 6],
 }
 
-const examples = [
+type Example = { label: string; flow: ReturnType<typeof buildJourneyFlow>; goal?: string }
+const professionalFlow = buildJourneyFlow(firstWeek)
+const examples: Example[] = [
   { label: 'Primer ingreso', flow: buildJourneyFlow(firstVisit) },
-  { label: 'Día 7 · objetivo laboral', flow: buildJourneyFlow(firstWeek) },
-  { label: 'Día 7 · objetivo personal', flow: buildJourneyFlow({ ...firstWeek, profile: { ...firstWeek.profile, camino_foco: 'persona' } }) },
+  { label: 'Preparar una entrevista', flow: professionalFlow, goal: 'Quiero preparar mi entrevista para un cargo de analista de proyectos.' },
+  { label: 'Buscar un ascenso', flow: professionalFlow, goal: 'Quiero pedir un ascenso y conversar con mi jefatura sobre nuevas responsabilidades.' },
+  { label: 'Crear un hábito', flow: buildJourneyFlow({ ...firstWeek, profile: { ...firstWeek.profile, camino_foco: 'persona' } }), goal: 'Quiero crear el hábito de reservar tiempo para aprender cada semana.' },
 ]
 
 export function JourneyExample() {
   const [selected, setSelected] = useState(0)
+  const example = examples[selected]
+  const context: DayGoal | null = example.goal ? { declared: { source: 'Conozcámonos 2', text: example.goal }, plan: null, adjustment: null, result: null } : null
   return (
     <section id="ejemplo-de-recorrido" aria-labelledby="ejemplo-titulo" className="scroll-mt-20 space-y-6">
       <div className="max-w-3xl">
         <h2 id="ejemplo-titulo" className="text-balance text-3xl font-bold tracking-tight sm:text-4xl">Así cambia tu siguiente paso</h2>
-        <p className="mt-3 leading-relaxed text-muted-foreground">Explora tres ejemplos ficticios. Compara qué se recomienda a dos personas que llevan seis días de práctica y eligieron objetivos distintos.</p>
+        <p className="mt-3 leading-relaxed text-muted-foreground">Compara dos casos ficticios en el día 7. Quien prepara una entrevista y quien busca un ascenso tienen seis días completados y el mismo acceso. Mira qué práctica se sugiere para cada objetivo.</p>
       </div>
       <div role="group" aria-label="Elegir ejemplo" className="flex flex-wrap gap-2">
         {examples.map(({ label }, index) => (
@@ -42,7 +49,10 @@ export function JourneyExample() {
           </button>
         ))}
       </div>
-      <div aria-live="polite" aria-atomic="true"><JourneyNextStep flow={examples[selected].flow} example /></div>
+      <div className="space-y-4" aria-live="polite" aria-atomic="true">
+        <JourneyNextStep flow={example.flow} example />
+        {context && <div className="rounded-xl border border-border bg-card p-5 sm:p-6"><GoalGuidance context={context} today="" /></div>}
+      </div>
     </section>
   )
 }

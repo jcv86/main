@@ -14,7 +14,7 @@ export default async function DashboardPage() {
     .find(value => typeof value === 'string' && value.trim())?.trim() || 'Profesional'
   return (
     <PageContainer>
-      <JourneyFlowPanel flow={flow} name={name} />
+      <JourneyFlowPanel flow={flow} ownerId={journey.user.id} name={name} />
     </PageContainer>
   )
 }
