@@ -49,17 +49,16 @@ export function declaredGoal(c1: unknown, c2: unknown): DeclaredGoal | null {
 type StoredEntry = { content: unknown; created_at: string }
 export type GoalReview = { nextAction: string; reviewDate: string; barrier: string }
 export type DayGoal = { declared: DeclaredGoal | null; plan: GoalPlan | null; adjustment: GoalReview | null; result: { evidence: string } | null }
+export function readStoredPlan(content: unknown): GoalPlan | null {
+  try {
+    const raw = typeof content === 'string' ? JSON.parse(content) : content
+    const parsed = planFields.extend({ version: z.literal(1) }).safeParse(raw)
+    return parsed.success ? planFields.parse(parsed.data) : null
+  } catch { return null }
+}
 export function dayGoal(declared: DeclaredGoal | null, planRow?: StoredEntry | null, adjustmentRow?: StoredEntry | null, completion?: { submission: unknown; completed_at: string } | null): DayGoal {
-  let plan: GoalPlan | null = null
-  if (planRow) {
-    try {
-      const raw = typeof planRow.content === 'string' ? JSON.parse(planRow.content) : planRow.content
-      const parsed = planFields.extend({ version: z.literal(1) }).safeParse(raw)
-      if (parsed.success) plan = planFields.parse(parsed.data)
-    } catch { /* A legacy document can be unreadable. */ }
-  }
-  const recentAdjustment = adjustmentRow && (!plan || !planRow || Date.parse(adjustmentRow.created_at) >= Date.parse(planRow.created_at))
-    ? readAdjustmentContent(adjustmentRow.content) : null
+  const plan = readStoredPlan(planRow?.content)
+  const recentAdjustment = readAdjustmentContent(adjustmentRow?.content)
   const adjustment = recentAdjustment && { nextAction: recentAdjustment.nextAction, reviewDate: recentAdjustment.reviewDate, barrier: A2_BARRIERS[recentAdjustment.barrier].label }
   const evidence = record(completion?.submission).evidence
   const result = completion?.completed_at ? { evidence: typeof evidence === 'string' ? evidence.trim().slice(0, 8000) : '' } : null

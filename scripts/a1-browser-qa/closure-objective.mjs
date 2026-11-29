@@ -204,7 +204,7 @@ export async function verifyEarlyObjective({ page, base, api, db, user, visual, 
 }
 
 /** Alpha's existing fixture has a pending day 43 and six weeks of prior evidence. */
-export async function verifyPracticeGoal({ page, base, api, betaClient, record }) {
+export async function verifyPracticeGoal({ page, base, api, betaClient, db, record }) {
   await page.goto(base + '/despega/recorrido')
   const card = page.getByRole('region', { name: 'Mi objetivo para el día 43' })
   await card.getByRole('link', { name: 'Preparar mi acción en la práctica' }).click()
@@ -229,11 +229,36 @@ export async function verifyPracticeGoal({ page, base, api, betaClient, record }
   assert.deepEqual(foreign.data,[])
   const change = await api(page,'POST',{
     requestId:randomUUID(),dayNumber:43,outcome:'change',barrier:'time',
-    retainedWork:'Ya elegí el proyecto.',nextAction:'Documentaré un solo logro antes del jueves.',reviewDate:'2026-12-11',
+    retainedWork:'Ya elegí el proyecto.',nextAction:'Documentaré un solo logro antes del jueves.',reviewDate:'2020-12-11',
   },'/api/a2/practice-adjustments')
   assert.equal(change.status,200)
   await page.reload()
   await card.getByText('Documentaré un solo logro antes del jueves.',{exact:true}).waitFor()
   assert.equal(await card.getByText('Acción que ajustaste',{exact:true}).count(),1)
   record('authored_goal_real_ui_save_reload_adjustment_and_owner_isolation')
+  // Advance the disposable journey fixture. The review must remain available across mission boundaries.
+  await db.query("insert into public.a2_user_task_completions(user_id,day,mission_type,submission,validation_status,completed_at) values($1,43,'closure_fixture',$2,'legacy',now())",
+    [saved.body.owner,{ evidence:'Preparé una ficha del proyecto.' }])
+  await db.query('update public.despega_journey_state set current_a2_day=44,highest_a2_day_unlocked=44 where user_id=$1',[saved.body.owner])
+  await page.reload()
+  await page.getByRole('heading',{name:'Mi objetivo para el día 44'}).waitFor()
+  const agenda = page.getByRole('region',{name:'Mis revisiones'})
+  const reviewAction = agenda.getByRole('button',{name:'Revisar la acción del día 43'})
+  await reviewAction.click()
+  await card.getByLabel('Avancé en parte',{exact:true}).check()
+  await card.getByLabel('¿Qué parte lograste y qué quedó pendiente?').fill('Documenté el primer logro y me falta contrastar el segundo.')
+  await card.getByLabel('¿Qué harás después?').fill('Pediré el dato pendiente el jueves.')
+  await card.getByRole('button',{name:'Guardar mi revisión'}).click()
+  await card.getByText('Revisión guardada en tu cuenta.').waitFor()
+  await reviewAction.waitFor({state:'detached'})
+  await page.reload()
+  await page.getByLabel('Consultar el objetivo de una práctica').selectOption('43')
+  await card.getByText('Pediré el dato pendiente el jueves.',{exact:true}).waitFor()
+  await card.getByText('Preparé una ficha del proyecto.',{exact:true}).waitFor()
+  const otherReviews = await betaClient.from('dtc_documents').select('id').eq('user_id',saved.body.owner).eq('type','a2_goal_review')
+  assert.ifError(otherReviews.error)
+  assert.deepEqual(otherReviews.data,[])
+  const completions = await db.query('select count(*)::int as records from public.a2_user_task_completions where user_id=$1 and day=43',[saved.body.owner])
+  assert.equal(completions.rows[0].records,1)
+  record('past_day_review_survives_completion_reload_and_stays_private')
 }

@@ -1,6 +1,6 @@
 import { GOAL_FOCUS, suggestFocus, reviewLabel, type DayGoal } from '@/lib/a2/goal-plan'
 
-export function GoalGuidance({ context, today }: { context: DayGoal; today: string }) {
+export function GoalGuidance({ context, today, reviewed = false }: { context: DayGoal; today: string; reviewed?: boolean }) {
   const { declared, plan, adjustment } = context
   const focus = plan?.focus ?? suggestFocus(declared?.text || '')
   const guide = GOAL_FOCUS[focus]
@@ -15,14 +15,14 @@ export function GoalGuidance({ context, today }: { context: DayGoal; today: stri
         <div><dt className="font-semibold">Cuándo la harás</dt><dd>{plan.cue}</dd></div>
         <div><dt className="font-semibold">Qué vas a revisar</dt><dd>{plan.evidence}</dd></div>
       </dl>}
-      {!context.result && <p className="text-sm font-semibold"><time dateTime={current.reviewDate}>{reviewLabel(current.reviewDate, today)}</time></p>}
+      {!reviewed && <p className="text-sm font-semibold"><time dateTime={current.reviewDate}>{reviewLabel(current.reviewDate, today)}</time></p>}
     </> : !context.result && <div className="rounded-lg bg-secondary/60 p-4"><h3 className="font-semibold">{focus === 'other' ? 'Una pregunta para empezar' : 'Una práctica posible'}</h3>
       <p className="mt-1">{focus === 'other' ? 'Si esta semana dieras un paso hacia tu objetivo, ¿qué podrías mostrar al terminar?' : guide.prompt}</p>
       {focus !== 'other' && <p className="mt-2 text-sm text-muted-foreground">Podrías conservar como evidencia · {guide.evidence}</p>}
     </div>}
     {context.result && <div className="rounded-lg border border-border p-4"><h3 className="text-sm font-semibold">Lo que registraste al completar la misión</h3>
       <p className="mt-1 whitespace-pre-line">{context.result.evidence || 'La misión figura como completada. Puedes consultar su entregable para revisar lo realizado.'}</p>
-      {context.result.evidence && current && <p className="mt-2 text-sm text-muted-foreground">Al comparar lo que te propusiste con lo que hiciste, ¿qué repetirías o cambiarías?</p>}
+      {context.result.evidence && current && !reviewed && <p className="mt-2 text-sm text-muted-foreground">Al comparar lo que te propusiste con lo que hiciste, ¿qué repetirías o cambiarías?</p>}
     </div>}
   </div>
 }

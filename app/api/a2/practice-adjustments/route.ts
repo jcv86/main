@@ -5,7 +5,8 @@ import { getJourneyForCurrentUser } from '@/lib/journey/service'
 import { checkA2PilotAccess } from '@/lib/a2/api-access'
 import { getA2ProgressSnapshot } from '@/lib/a2/server-progress'
 import { adjustmentRequestSchema, adjustmentContent, readAdjustmentContent } from '@/lib/a2/practice-adjustment'
-import { readDayGoal, PLAN_TYPE, ADJUSTMENT_TYPE as TYPE } from '@/lib/a2/goal-context'
+import { readDayGoal, currentReviewItem, pendingGoalReviews, reviewDocumentId, REVIEW_TYPE, PLAN_TYPE, ADJUSTMENT_TYPE as TYPE } from '@/lib/a2/goal-context'
+import { goalReviewSchema, reviewContent } from '@/lib/a2/goal-review'
 import { goalPlanContent, goalPlanSchema } from '@/lib/a2/goal-plan'
 
 const headers = { 'Cache-Control': 'private, no-store', 'CDN-Cache-Control': 'no-store', 'Vercel-CDN-Cache-Control': 'no-store' }
@@ -41,13 +42,16 @@ export async function GET(request: Request) {
     if (!user) return NextResponse.json({ error: 'No autenticado' }, { status: 401, headers })
     const pilot = await checkA2PilotAccess(user.id)
     if (pilot !== 'allowed') return NextResponse.json({ error: pilot === 'denied' ? 'Necesitas acceso al piloto.' : 'No pudimos verificar tu acceso al piloto.' }, { status: pilot === 'denied' ? 403 : 503, headers })
-    const day = Number(new URL(request.url).searchParams.get('day'))
-    if (!Number.isInteger(day) || day < 1 || day > 90) return NextResponse.json({ error: 'Día inválido' }, { status: 400, headers })
+    const params = new URL(request.url).searchParams
+    const view = params.get('view')
+    const day = Number(params.get('day'))
+    if (view !== 'reviews' && (!Number.isInteger(day) || day < 1 || day > 90)) return NextResponse.json({ error: 'Día inválido' }, { status: 400, headers })
     const supabase = await createClient()
-    if (new URL(request.url).searchParams.get('view') === 'goal') {
+    if (view === 'goal' || view === 'reviews') {
       const journey = await getJourneyForCurrentUser()
       if (!journey || journey.user.id !== user.id || !journey.access.a2) return NextResponse.json({ error: 'Tu Ruta aún no está habilitada.' }, { status: 403, headers })
       const snapshot = await getA2ProgressSnapshot(user.id, supabase)
+      if (view === 'reviews') return NextResponse.json({ items: await pendingGoalReviews(supabase, user.id, snapshot.highestUnlockedDay) }, { headers })
       if (day > snapshot.highestUnlockedDay) return NextResponse.json({ error: 'Este día todavía no está disponible.' }, { status: 409, headers })
       return NextResponse.json(await readDayGoal(supabase, user.id, day), { headers })
     }
@@ -88,37 +92,59 @@ export async function POST(request: Request) {
       const oversized = error instanceof Error && error.message === 'too_large'
       return NextResponse.json({ error: oversized ? 'El ajuste supera el tamaño permitido.' : 'Solicitud JSON inválida.' }, { status: oversized ? 413 : 400, headers })
     }
-    const parsed = goalPlanSchema.or(adjustmentRequestSchema).safeParse(body)
+    const parsed = goalPlanSchema.or(adjustmentRequestSchema).or(goalReviewSchema).safeParse(body)
     if (!parsed.success) return NextResponse.json({ error: 'Completa los campos de la práctica e indica una fecha válida.' }, { status: 400, headers })
     const supabase = await createClient()
     const snapshot = await getA2ProgressSnapshot(user.id, supabase)
     if (parsed.data.dayNumber > snapshot.highestUnlockedDay) return NextResponse.json({ error: 'Este día todavía no está disponible.' }, { status: 409, headers })
-    if (parsed.data.outcome === 'plan' && parsed.data.expectedOwner !== user.id) {
+    if ('expectedOwner' in parsed.data && parsed.data.expectedOwner !== user.id) {
       return NextResponse.json({ error: 'La cuenta cambió. Vuelve a abrir tu práctica.' }, { status: 409, headers })
     }
-    const isPlan = parsed.data.outcome === 'plan'
-    const documentType = isPlan ? PLAN_TYPE : TYPE
-    const entry = parsed.data.outcome === 'plan' ? goalPlanContent(parsed.data) : adjustmentContent(parsed.data)
+    const input = parsed.data
+    let documentId: string
+    let documentType: string
+    let title: string
+    let entry
+    if (input.outcome === 'review') {
+      const current = await currentReviewItem(supabase, user.id, input.dayNumber)
+      if (!current || current.sourceId !== input.sourceId) {
+        return NextResponse.json({ error: 'La acción cambió. Actualiza el día antes de registrar tu revisión.' }, { status: 409, headers })
+      }
+      documentId = reviewDocumentId(user.id, current.sourceId)
+      documentType = REVIEW_TYPE
+      title = 'Revisión de objetivo'
+      entry = reviewContent({ ...input, action: current.action })
+    } else if (input.outcome === 'plan') {
+      documentId = input.requestId
+      documentType = PLAN_TYPE
+      title = 'Plan de acción'
+      entry = goalPlanContent(input)
+    } else {
+      documentId = input.requestId
+      documentType = TYPE
+      title = 'Ajuste de práctica'
+      entry = adjustmentContent(input)
+    }
     const content = JSON.stringify(entry)
     // Append only. Never update completions, XP or an earlier adjustment.
     const { error } = await supabase.from('dtc_documents').insert({
-      id: parsed.data.requestId,
+      id: documentId,
       user_id: user.id,
-      title: `${isPlan ? 'Plan de acción' : 'Ajuste de práctica'} · Día ${parsed.data.dayNumber}`,
+      title: `${title} · Día ${parsed.data.dayNumber}`,
       type: documentType,
       source_module: 'a2',
       related_day: parsed.data.dayNumber,
       source: 'user',
-      status: 'draft',
+      status: documentType === REVIEW_TYPE ? 'completed' : 'draft',
       content,
     })
     if (error) {
       if (error.code !== '23505') throw error
       const { data: prior, error: priorError } = await supabase.from('dtc_documents')
-        .select('id,content').eq('id', parsed.data.requestId).eq('user_id', user.id).eq('type', documentType).maybeSingle()
-      if (priorError || !prior || prior.content !== content) return NextResponse.json({ error: 'Este identificador ya fue usado; vuelve a guardar el ajuste.' }, { status: 409, headers })
+        .select('id,content').eq('id', documentId).eq('user_id', user.id).eq('type', documentType).maybeSingle()
+      if (priorError || !prior || prior.content !== content) return NextResponse.json({ error: input.outcome === 'review' ? 'Esta acción ya tiene una revisión. Actualiza el día para leerla.' : 'Este identificador ya fue usado; vuelve a guardar el ajuste.' }, { status: 409, headers })
     }
-    return NextResponse.json({ success: true, id: parsed.data.requestId, ...(isPlan ? { plan: entry } : { adjustment: entry }) }, { headers })
+    return NextResponse.json({ success: true, id: documentId, [input.outcome === 'review' ? 'review' : input.outcome === 'plan' ? 'plan' : 'adjustment']: entry }, { headers })
   } catch {
     return NextResponse.json({ error: 'No pudimos guardar el ajuste. Tu avance anterior se conserva.' }, { status: 500, headers })
   }

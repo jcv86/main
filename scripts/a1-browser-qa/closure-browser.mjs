@@ -484,7 +484,7 @@ try {
   await verifyCaseHandoff({ db, base, alpha, beta, page:await alphaContext.newPage(), other:await betaContext.newPage(), api, record, check })
   await startPhase('practice-goal')
   activeStep = 'practice_goal'
-  await verifyPracticeGoal({ page:await alphaContext.newPage(), base, api, betaClient, record })
+  await verifyPracticeGoal({ page:await alphaContext.newPage(), base, api, betaClient, db, record })
   assert.deepEqual(deliveryLayout.filter(item=>item.documentWidth>item.viewport+1),[],'Delivery pages must fit both viewports')
 
   await startPhase('c1-receipt')

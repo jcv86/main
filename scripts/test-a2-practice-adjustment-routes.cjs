@@ -48,9 +48,21 @@ function harness(options = {}) {
     if (options.readError) return json({ code: 'XX002', message: 'PRIVATE_READ_DETAIL' }, 500)
     let selected = (table === 'dtc_documents' ? rows : options.tables?.[table] || []).filter(row => row.user_id === USER)
     if (url.searchParams.get('completed_at') === 'not.is.null') selected = selected.filter(row => row.completed_at != null)
-    const sortColumn = url.searchParams.get('order')?.split('.')[0]
-    if (sortColumn) selected.sort((left, right) => String(right[sortColumn]).localeCompare(String(left[sortColumn])))
-    for (const [key, value] of url.searchParams) if (value.startsWith('eq.')) selected = selected.filter(row => String(row[key]) === value.slice(3))
+    const order = (url.searchParams.get('order') || '').split(',').filter(Boolean)
+    selected.sort((a,b) => {
+      for (const term of order) {
+        const [key,direction] = term.split('.')
+        const cmp = typeof a[key] === 'number' ? a[key] - b[key] : String(a[key]).localeCompare(String(b[key]))
+        if (cmp) return direction === 'desc' ? -cmp : cmp
+      }
+      return 0
+    })
+    for (const [key, value] of url.searchParams) {
+      if (value.startsWith('eq.')) selected = selected.filter(row => String(row[key]) === value.slice(3))
+      if (value.startsWith('gt.')) selected = selected.filter(row => row[key] > Number(value.slice(3)))
+      if (value.startsWith('lte.')) selected = selected.filter(row => row[key] <= Number(value.slice(4)))
+      if (value.startsWith('in.(')) selected = selected.filter(row => value.slice(4,-1).split(',').includes(String(row[key])))
+    }
     if (url.searchParams.has('limit')) selected = selected.slice(0, Number(url.searchParams.get('limit')))
     const columns = url.searchParams.get('select').split(',')
     return json(selected.map(row => Object.fromEntries(columns.map(key => [key, row[key]]))))
@@ -65,6 +77,7 @@ function harness(options = {}) {
     '@/lib/a2/practice-adjustment': adjustment,
     '@/lib/a2/goal-context': goalContext,
     '@/lib/a2/goal-plan': goals,
+    '@/lib/a2/goal-review': require('../lib/a2/goal-review.ts'),
     '@/lib/a2-missions-full': {},
     '@/lib/a3-checkpoint-map': {},
     '@/lib/a2/horizon': {},
@@ -92,6 +105,7 @@ function harness(options = {}) {
   }
   return { rows, writes, calls, pilotCalls,
     post: async (value = base, headers = {}, raw) => inspect(await route.POST(new Request('https://synthetic.invalid/api/a2/practice-adjustments', { method: 'POST', headers: { origin: 'https://synthetic.invalid', 'content-type': 'application/json', ...headers }, body: raw ?? JSON.stringify(value) }))),
+    agenda: async () => inspect(await route.GET(new Request('https://synthetic.invalid/api/a2/practice-adjustments?view=reviews'))),
     goal: async (day = 3) => inspect(await route.GET(new Request('https://synthetic.invalid/api/a2/practice-adjustments?view=goal&day=' + day))),
     get: async () => inspect(await route.GET(new Request('https://synthetic.invalid/api/a2/practice-adjustments?day=3'))),
     complete: () => completeRoute.POST(new Request('https://synthetic.invalid/api/a2/complete-day', { method: 'POST', headers: { origin: 'https://synthetic.invalid', 'content-type': 'application/json' }, body: JSON.stringify({ dayNumber: 1, submission: {} }) })),
@@ -238,5 +252,40 @@ test('a locked day, a private read failure, and incomplete plans never produce f
     assert.equal((await h.post({ ...plan, ...invalid })).response.status, 400)
   }
   assert.equal(h.writes.length, 0)
+})
+const review = { outcome:'review', expectedOwner:USER, dayNumber:3, sourceId:plan.requestId, progress:'partial', observation:'Ensayé una de las dos respuestas.', nextStep:'Mañana grabaré la segunda.' }
+test('reviews survive completed missions and disappear from the agenda only for the exact action reviewed', async () => {
+  const h = harness({highestDay:7,tables:{a2_user_task_completions:[{user_id:USER,day:3,completed_at:'2026-11-09',submission:{evidence:'Mi ensayo.'}}]}})
+  await h.post(plan)
+  assert.deepEqual((await h.agenda()).body.items.map(i=>i.day),[3])
+  const saved = await h.post(review)
+  assert.equal(saved.response.status,200)
+  assert.equal(saved.body.review.action, plan.nextAction)
+  assert.equal((await h.post(review)).response.status,200)
+  assert.equal((await h.post({...review, nextStep:'Otra decisión'})).response.status,409)
+  assert.equal((await h.goal()).body.review.observation,review.observation)
+  assert.deepEqual((await h.agenda()).body.items,[])
+  assert.equal(h.writes.length,2)
+  await h.post(base)
+  assert.equal((await h.post(review)).response.status,409)
+  assert.equal((await h.goal()).body.review,null)
+  assert.equal((await h.goal()).body.previous[0].nextStep,review.nextStep)
+  assert.deepEqual((await h.agenda()).body.items.map(i=>i.sourceId),[base.requestId])
+  const foreign = harness({rows:h.rows.map(row=>({...row,user_id:OTHER}))})
+  assert.deepEqual((await foreign.agenda()).body.items,[])
+  assert.equal((await foreign.post(review)).response.status,409)
+  assert.equal((await h.post({...review,dayNumber:8})).response.status,409)
+  assert.equal((await h.post({...review,expectedOwner:OTHER})).response.status,409)
+  assert.equal((await h.post({...review,sourceId:base.requestId,observation:' '})).response.status,400)
+})
+test('agenda includes older days beyond a full metadata page and skips locked days and other owners',async()=>{
+  const row = (i,day,date) => ({id:'00000000-0000-4000-8000-'+String(i).padStart(12,'0'), type:'a2_goal_plan',user_id:USER, related_day:day,
+    created_at:new Date(Date.UTC(2026,0,1,0,0,i)).toISOString(),content:JSON.stringify(goals.goalPlanContent({...plan,dayNumber:day,reviewDate:date}))})
+  const rows = Array.from({length:207},(_,i)=>row(i+1,1,'2026-11-30')).concat(row(209,3,'2026-11-05'),row(210,7,'2026-11-02'))
+  const h = harness({highestDay:5,rows})
+  const list = (await h.agenda()).body.items
+  assert.deepEqual(list.map(i=>i.day),[3,1])
+  assert.equal(list[1].sourceId,rows[206].id)
+  assert.equal(h.writes.length,0)
 })
 ;(async () => { for (const { name, run } of tests) { await run() } console.log(JSON.stringify({ evidenceLevel: 'real_route_and_sdk_synthetic_http', tests: tests.length, beforeA2Denied: true, ownerHistoryRestoresDraft: true, idempotentAppendOnly: true, liveAuthOrRls: false })) })().catch(error => { console.error(error); process.exitCode = 1 })

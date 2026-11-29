@@ -1,6 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import { ReviewAgenda, ReviewReceipt } from '@/components/journey/goal-review'
+import type { GoalAssessment } from '@/lib/a2/goal-review'
 import { GoalGuidance } from '@/components/journey/goal-guidance'
 import type { DayGoal } from '@/lib/a2/goal-plan'
 import { JourneyNextStep } from '@/components/journey/journey-next-step'
@@ -29,10 +31,18 @@ const examples: Example[] = [
   { label: 'Preparar una entrevista', flow: professionalFlow, goal: 'Quiero preparar mi entrevista para un cargo de analista de proyectos.' },
   { label: 'Buscar un ascenso', flow: professionalFlow, goal: 'Quiero pedir un ascenso y conversar con mi jefatura sobre nuevas responsabilidades.' },
   { label: 'Crear un hábito', flow: buildJourneyFlow({ ...firstWeek, profile: { ...firstWeek.profile, camino_foco: 'persona' } }), goal: 'Quiero crear el hábito de reservar tiempo para aprender cada semana.' },
+  { label: 'Revisar mi avance', flow: professionalFlow },
 ]
+
+const exampleReview: GoalAssessment = {
+  sourceId: 'example-day-3', progress: 'partial', action: 'Ensayar dos respuestas para mi entrevista de analista.',
+  observation: 'Grabé la primera respuesta. Al escucharla, vi que expliqué mi tarea y omití el resultado del proyecto.',
+  nextStep: 'El martes volveré a grabarla incorporando el resultado antes de ensayar la segunda.',
+}
 
 export function JourneyExample() {
   const [selected, setSelected] = useState(0)
+  const [showReview, setShowReview] = useState(false)
   const example = examples[selected]
   const context: DayGoal | null = example.goal ? { declared: { source: 'Conozcámonos 2', text: example.goal }, plan: null, adjustment: null, result: null } : null
   return (
@@ -43,7 +53,7 @@ export function JourneyExample() {
       </div>
       <div role="group" aria-label="Elegir ejemplo" className="flex flex-wrap gap-2">
         {examples.map(({ label }, index) => (
-          <button key={label} type="button" aria-pressed={selected === index} onClick={() => setSelected(index)}
+          <button key={label} type="button" aria-pressed={selected === index} onClick={() => { setSelected(index); setShowReview(false) }}
             className="min-h-11 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring aria-pressed:border-ring aria-pressed:bg-secondary">
             {label}
           </button>
@@ -51,6 +61,11 @@ export function JourneyExample() {
       </div>
       <div className="space-y-4" aria-live="polite" aria-atomic="true">
         <JourneyNextStep flow={example.flow} example />
+        {example.label === 'Revisar mi avance' && <div className="space-y-3">
+          <p className="text-sm text-muted-foreground">En este ejemplo estás en el día 7. Hoy toca revisar una acción que elegiste el día 3.</p>
+          {showReview ? <ReviewReceipt value={exampleReview} /> :
+            <ReviewAgenda items={[{ day: 3, sourceId: exampleReview.sourceId, action: exampleReview.action, date: '2026-11-29' }]} today="2026-11-29" onSelect={() => setShowReview(true)} />}
+        </div>}
         {context && <div className="rounded-xl border border-border bg-card p-5 sm:p-6"><GoalGuidance context={context} today="" /></div>}
       </div>
     </section>
