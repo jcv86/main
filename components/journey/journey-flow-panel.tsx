@@ -46,9 +46,9 @@ export function JourneyFlowPanel({ flow, name, children }: { flow: JourneyFlow; 
                 <p className="mb-2 mt-3 text-sm leading-relaxed text-muted-foreground">{card.detail}</p>
                 {!isDashboard && <p className="mb-3 text-sm leading-relaxed text-muted-foreground">{card.carried}</p>}
                 {card.href && <div className="mt-auto">
-                  <Button asChild variant="link" className="h-auto min-h-11 whitespace-normal px-0 text-left">
-                    <Link href={card.href}>{label}</Link>
-                  </Button>
+                  <Link href={card.href} className="inline-flex min-h-11 items-center rounded-md text-sm font-semibold text-foreground underline underline-offset-4">
+                    {label}
+                  </Link>
                 </div>}
               </li>
             )
