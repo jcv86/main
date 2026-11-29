@@ -1,41 +1,27 @@
-import fs from 'node:fs'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 
-const dashboard = fs.readFileSync('app/despega/dashboard/page.tsx', 'utf8')
+const source = path => readFileSync(path, 'utf8')
+const panel = source('components/journey/journey-flow-panel.tsx')
+const next = source('components/journey/journey-next-step.tsx')
+const dashboard = source('app/despega/dashboard/page.tsx')
+const recorrido = source('app/despega/recorrido/page.tsx')
 
-const requirements = [
-  ['canonical page container', dashboard.includes('<PageContainer>')],
-  ['canonical page stack', dashboard.includes('<PageStack>')],
-  ['canonical page header', dashboard.includes('<PageHeader')],
-  ['next action section', dashboard.includes('Tu siguiente acción')],
-  ['career identity summary', dashboard.includes('Career Identity')],
-  ['radar strategic summary', dashboard.includes('Radar Estratégico')],
-  ['journey business logic preserved', dashboard.includes('getJourneyForCurrentUser')],
-  ['canonical next path preserved', dashboard.includes('getCanonicalNextPath')],
-  ['stage status preserved', dashboard.includes('const stageStatus')],
-]
-
-const failures = requirements.filter(([, passed]) => !passed)
-if (failures.length > 0) {
-  console.error('Dashboard priority contract failed:')
-  for (const [name] of failures) console.error(`- ${name}`)
-  process.exit(1)
+for (const page of [dashboard, recorrido]) {
+  assert.match(page, /getJourneyForCurrentUser\(\)/)
+  assert.match(page, /loadJourneyFlow\(journey\)/)
+  assert.match(page, /<PageContainer>/)
+  assert.match(page, /<JourneyFlowPanel flow=\{flow\}/)
 }
-
-const sourceWithoutCanonicalShadows = dashboard.replaceAll(/shadow-\[var\(--dtc-shadow-[^)]+\)\]/g, '')
-const banned = [
-  /<main\b/,
-  /max-w-(?:5xl|6xl|7xl)\b/,
-  /style=\{\{/,
-  /bg-black\b/,
-  /bg-purple-/,
-  /shadow-(?:sm|md|lg|xl|2xl)\b/,
-]
-
-for (const pattern of banned) {
-  if (pattern.test(sourceWithoutCanonicalShadows)) {
-    console.error(`Dashboard priority contract failed: banned pattern ${pattern}`)
-    process.exit(1)
-  }
+for (const required of ['<PageStack', '<PageHeader', '<JourneyNextStep flow={flow}', 'card.state', 'card.href &&',
+  'C1_START', '/despega/career-identity', '/despega/reporte-integral']) {
+  assert.ok(panel.includes(required), 'Missing shared workspace feature: ' + required)
 }
-
-console.log('Dashboard priority contract passed')
+assert.match(next, /href=\{next.href\} data-next-step/)
+assert.match(next, /value=\{cycleProgress\}/)
+assert.match(next, /Tu siguiente acción/)
+assert.equal((panel + next).match(/data-next-step/g)?.length, 1)
+for (const page of [dashboard, panel, next]) {
+  assert.doesNotMatch(page.replaceAll(/shadow-\[var\(--dtc-shadow-[^)]+\)\]/g, ''), /<main\b|max-w-(?:5xl|6xl|7xl)\b|style=\{\{|bg-black\b|bg-purple-|shadow-(?:sm|md|lg|xl|2xl)\b/)
+}
+console.log('Dashboard and installed journey share navigation, status, reports and a single primary action.')

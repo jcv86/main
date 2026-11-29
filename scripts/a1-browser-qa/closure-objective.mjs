@@ -184,7 +184,7 @@ export async function verifyEarlyObjective({ page, base, api, db, user, visual, 
     const continuation = page.getByRole('link',{name:'Continuar mi recorrido',exact:true})
     await continuation.focus(); await page.keyboard.press('Enter')
     await page.waitForURL(url=>url.pathname==='/despega/recorrido')
-    await page.getByRole('heading',{name:'Tu siguiente paso tiene contexto',exact:true}).waitFor()
+    await page.getByRole('heading',{name:'Mi recorrido',level:1,exact:true}).waitFor()
     assert.equal(writes,1,'Reload and continuation must not save another objective')
     assert.deepEqual(requests,[],'Early objective UI must not query the A4 catalog or matching endpoints')
   } finally { page.off('request',observe) }

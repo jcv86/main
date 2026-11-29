@@ -1,11 +1,12 @@
 import Link from 'next/link'
 import { ArrowRight, Brain, CheckCircle2, Compass, Radar, Target } from 'lucide-react'
 
+import { JourneyExample } from '@/components/dtc/journey-example'
 import { Button } from '@/components/ui/button'
 
 const stages = [
   { code: 'A1', title: 'Despega Cerebral', description: 'Reconoce cómo tiendes a decidir, comunicarte y responder a distintas situaciones profesionales.', evidence: 'Lectura personal con metodología, matices y límites explícitos.', icon: Brain },
-  { code: 'A2', title: 'Tu Ruta', description: 'Convierte lo que sabes de ti en prioridades, misiones y una ruta profesional de 90 días.', evidence: 'Acciones, entregables y reflexiones guardadas en tu recorrido.', icon: Compass },
+  { code: 'A2', title: 'Tu Ruta', description: 'Convierte lo que sabes de ti en prioridades, misiones y un primer ciclo de 30 días.', evidence: 'Acciones, entregables y reflexiones guardadas en tu recorrido.', icon: Compass },
   { code: 'A3', title: 'Entrenamiento', description: 'Practica conversaciones, entrevistas y decisiones antes de enfrentar el momento real.', evidence: 'Prácticas evaluadas y oportunidades concretas de mejora.', icon: Target },
   { code: 'A4', title: 'Radar Estratégico', description: 'Relaciona señales del mercado con tu objetivo, tu evidencia y tus próximas decisiones.', evidence: 'Señales verificables, documentos y decisiones registradas.', icon: Radar },
 ]
@@ -30,6 +31,8 @@ export default function ComoFuncionaPage() {
       </header>
 
       <div className="mx-auto max-w-6xl space-y-20 px-4 py-16 sm:px-6 sm:py-20">
+        <JourneyExample />
+
         <section aria-labelledby="stages-title">
           <div className="mb-9 max-w-3xl">
             <p className="text-sm font-semibold uppercase tracking-[0.14em] text-cyan">Tu recorrido</p>
@@ -61,7 +64,7 @@ export default function ComoFuncionaPage() {
           <div className="md:col-span-3"><h2 id="pace-title" className="text-3xl font-bold text-white">Avanza a tu ritmo</h2></div>
           {[
             ['Primera lectura', 'A1 toma aproximadamente 10 minutos y construye la base interpretativa.'],
-            ['Ruta de 90 días', 'A2 organiza el trabajo en misiones que puedes retomar y documentar.'],
+            ['Ciclos de 30, 60 y 90 días', 'Empieza con 30 días de misiones. Después puedes revisar tus avances y decidir si amplías tu ruta.'],
             ['Continuidad', 'Tu información se guarda bajo tu cuenta y acompaña las etapas siguientes.'],
           ].map(([title, copy]) => <article key={title} className="rounded-2xl border border-white/10 bg-white/[0.03] p-6"><h3 className="font-semibold text-white">{title}</h3><p className="mt-2 text-sm leading-relaxed text-white/55">{copy}</p></article>)}
         </section>

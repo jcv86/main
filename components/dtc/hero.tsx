@@ -1,28 +1,15 @@
 'use client'
 
 import Link from 'next/link'
-import { ArrowRight, Brain, Check, Dumbbell, Map, Radar, Sparkles } from 'lucide-react'
+import { ArrowRight, Brain, Dumbbell, Map, Radar } from 'lucide-react'
 import { COLORS, GRADIENT_BTN, GradientText, ROUTES } from './theme'
 
 const STAGES = [
   { icon: Brain, code: 'A1', label: 'Entenderte', detail: 'Identidad y evidencia', color: COLORS.purple, position: 'top-[2%] left-1/2 -translate-x-1/2' },
-  { icon: Map, code: 'A2', label: 'Trazar tu ruta', detail: '90 días adaptables', color: '#d946ef', position: 'left-0 top-1/2 -translate-y-1/2' },
+  { icon: Map, code: 'A2', label: 'Trazar tu ruta', detail: 'Ciclo de 30 días', color: '#d946ef', position: 'left-0 top-1/2 -translate-y-1/2' },
   { icon: Dumbbell, code: 'A3', label: 'Practicar', detail: 'Entrenar decisiones', color: COLORS.blue, position: 'right-0 top-1/2 -translate-y-1/2' },
   { icon: Radar, code: 'A4', label: 'Leer el mercado', detail: 'Señales con contexto', color: COLORS.teal, position: 'bottom-[2%] left-1/2 -translate-x-1/2' },
 ] as const
-
-const TRUST = [
-  'Tu evidencia, no respuestas genéricas',
-  'Una ruta conectada de A1 a A4',
-  'Vera ayuda a pensar; tú decides',
-]
-
-const PROOF = [
-  { value: '4', label: 'etapas conectadas' },
-  { value: '90', label: 'días de ruta adaptable' },
-  { value: '1', label: 'perfil que evoluciona' },
-  { value: '2', label: 'niveles de acompañamiento' },
-]
 
 export default function DtcHero() {
   return (
@@ -39,21 +26,13 @@ export default function DtcHero() {
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid items-center gap-12 lg:grid-cols-[1.04fr_0.96fr] lg:gap-8">
           <div className="max-w-2xl">
-            <div
-              className="mb-7 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium"
-              style={{ border: `1px solid ${COLORS.border}`, background: 'rgba(255,255,255,0.035)', color: COLORS.textMuted }}
-            >
-              <Sparkles className="h-3.5 w-3.5" style={{ color: COLORS.teal }} aria-hidden />
-              Vera · IA con contexto, no un chat genérico
-            </div>
-
             <h1 className="max-w-[780px] text-balance text-[2.65rem] font-bold leading-[1.03] tracking-[-0.045em] text-white sm:text-5xl lg:text-[4rem]">
               Entiende cómo funcionas. Decide tu siguiente paso con{' '}
               <GradientText>evidencia.</GradientText>
             </h1>
 
             <p className="mt-6 max-w-[650px] text-pretty text-base leading-7 sm:text-lg" style={{ color: COLORS.textMuted }}>
-              Despega Tu Carrera conecta tu identidad profesional, una ruta de 90 días, práctica real y señales del mercado. Vera usa ese contexto para ayudarte a pensar mejor, sin decidir por ti.
+              Tu ruta empieza con un ciclo de 30 días y puede ampliarse a 60 o 90. Vera usa tus respuestas y tus prácticas para ayudarte a comparar opciones. Tú eliges el siguiente paso.
             </p>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -66,39 +45,18 @@ export default function DtcHero() {
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
               </Link>
               <Link
-                href="#como-funciona"
+                href="#ejemplo-de-recorrido"
                 className="inline-flex min-h-12 items-center justify-center rounded-xl px-6 py-3.5 text-sm font-semibold transition-colors hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
                 style={{ border: `1px solid ${COLORS.border}`, color: COLORS.text }}
               >
-                Ver cómo funciona
+                Ver un ejemplo
               </Link>
             </div>
-
-            <ul className="mt-7 grid gap-2.5 sm:grid-cols-3">
-              {TRUST.map((item) => (
-                <li key={item} className="flex items-start gap-2 text-xs leading-5 sm:text-[13px]" style={{ color: COLORS.textMuted }}>
-                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" style={{ color: COLORS.teal }} aria-hidden />
-                  {item}
-                </li>
-              ))}
-            </ul>
           </div>
 
           <div className="flex items-center justify-center lg:justify-end">
             <VeraSystemMap />
           </div>
-        </div>
-
-        <div
-          className="mt-14 grid grid-cols-2 gap-px overflow-hidden rounded-2xl md:grid-cols-4"
-          style={{ border: `1px solid ${COLORS.border}`, background: COLORS.border }}
-        >
-          {PROOF.map((item) => (
-            <div key={item.label} className="px-4 py-4 text-center sm:px-5 sm:py-5" style={{ background: 'rgba(5,6,14,0.96)' }}>
-              <div className="text-2xl font-bold sm:text-3xl"><GradientText>{item.value}</GradientText></div>
-              <div className="mt-1 text-[11px] leading-snug sm:text-xs" style={{ color: COLORS.textMuted }}>{item.label}</div>
-            </div>
-          ))}
         </div>
       </div>
     </section>

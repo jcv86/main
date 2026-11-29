@@ -276,7 +276,7 @@ async function capturePage(page, stage, role) {
 
 async function journeyLink(page, expected, click = false) {
   await page.goto(base + '/despega/recorrido')
-  await page.getByRole('heading', { name:'Tu siguiente paso tiene contexto', exact:true }).waitFor()
+  await page.getByRole('heading', { name:'Mi recorrido',level:1, exact:true }).waitFor()
   const link = page.locator('[data-next-step]')
   assert.equal(await link.getAttribute('href'), expected, 'Canonical journey must recognize 2-capture evidence')
   record(`journey_recognizes_${expected.split('/').at(-1)}_from_current_capture`)
@@ -531,7 +531,7 @@ try {
     const saveA1 = await api(p,'POST',{responses},'/api/a1-cerebral-save')
     assert.equal(saveA1.status,200)
     await p.goto(base+'/despega/recorrido')
-    const reopenA1 = p.locator('[data-stage-id="A1"]').getByRole('link',{name:'Abrir A1'})
+    const reopenA1 = p.locator('[data-stage-id="A1"]').getByRole('link',{name:'Abrir mi diagnóstico'})
     assert.equal(await reopenA1.getAttribute('href'),'/despega/a1-report')
     await reopenA1.click()
     await p.waitForURL('**/despega/a1-report')

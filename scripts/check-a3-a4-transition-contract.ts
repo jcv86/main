@@ -85,10 +85,13 @@ assert.ok(!a4Page.includes('Ofertas laborales personalizadas'))
 // Continuation and stage state moved out of the dashboard into one shared model.
 // Check the wiring plus behavior, rather than requiring the removed inline branches.
 assert.ok(dashboard.includes('loadJourneyFlow(journey)'))
-assert.ok(dashboard.includes('const continueAction = flow.next'))
-assert.ok(dashboard.includes('flow.cards.find'))
-assert.ok(dashboard.includes('flow.radarAvailable'))
-assert.ok(dashboard.includes('Radar Estratégico desbloqueado'))
+assert.ok(dashboard.includes('<JourneyFlowPanel flow={flow}'))
+const sharedPanel = source('components/journey/journey-flow-panel.tsx')
+assert.ok(sharedPanel.includes('flow.cards.map'))
+assert.ok(sharedPanel.includes('card.href &&'))
+assert.ok(sharedPanel.includes('href={card.href}'))
+assert.ok(sharedPanel.includes('stateLabels[card.state]'))
+assert.ok(source('components/journey/journey-next-step.tsx').includes('href={next.href} data-next-step'))
 
 const fixture: FlowInput = {
   profile: {

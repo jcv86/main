@@ -35,6 +35,7 @@ export function canonicalOnboardingPath(profile: OnboardingFlags): OnboardingPat
   return ONBOARDING_PATHS[6]
 }
 
+export type FlowCardState = 'locked' | 'completed' | 'active' | 'available'
 export type FlowStage = 'A1' | 'A2' | 'A3' | 'A4'
 export interface FlowAction { href: string; label: string; title: string; description: string; pendingPracticeModule?: A3ModuleId }
 export interface FlowInput {
@@ -57,9 +58,9 @@ const stages = [
   { id: 'A4', title: 'Radar Estratégico', href: '/despega/a4', purpose: 'Contrastar tu dirección con señales y decisiones.', carried: 'Se habilita con el cierre verificado de la ruta A3, no por contar sesiones.' },
 ] as const
 const onboardingCopy: Record<string, [string,string]> = {
-  '/despega/conozcamonos-1': ['Completar mi contexto inicial', 'Ubica tu punto de partida antes de interpretar preferencias.'],
+  '/despega/conozcamonos-1': ['Completar mi contexto inicial', 'Cuéntanos qué haces hoy, qué te gustaría cambiar y cuánto tiempo puedes dedicarle.'],
   '/despega/a1-cerebral-intro': ['Conocer Despega Cerebral', 'Revisa cómo responder y qué puede aportar esta evaluación.'],
-  '/despega/a1-cerebral': ['Continuar mi evaluación A1', 'Completa las elecciones pendientes sin fabricar resultados.'],
+  '/despega/a1-cerebral': ['Continuar mi evaluación A1', 'Retoma tus respuestas para conocer cómo tiendes a actuar en distintas situaciones.'],
   '/despega/conozcamonos-2': ['Completar mi contexto posterior', 'Tu informe de Despega Cerebral ya está disponible. Añade tu objetivo y tus restricciones para orientar Tu Ruta.'],
   '/despega/a1-report': ['Revisar mi lectura individual', 'Revisa tu informe y sus matices antes de introducir Tu Ruta.'],
   '/despega/a2/intro': ['Conocer mi Ruta de 30 días', 'Revisa el ciclo inicial, sus ampliaciones y los checkpoints de entrenamiento.'],
@@ -113,7 +114,7 @@ export function buildJourneyFlow(input: FlowInput) {
   } else if (radarJourneyAvailable) {
     next={href:'/despega/a4',label:'Abrir Radar Estratégico',title:'Conecta tu avance con decisiones',description:'El cierre de A3 está registrado. Revisa señales, decisiones y sus resultados.'}
   } else if (checkpointPending) {
-    next={href:'/despega/a3/career-mirror',label:'Realizar el checkpoint del Día 7',title:'Tu Ruta y Entrenamiento se conectan aquí',description:'Completa Career Mirror y vuelve a Tu Ruta. Entrenamiento no exige terminar primero los 30 días.'}
+    next={href:'/despega/a3/career-mirror',label:'Realizar el checkpoint del Día 7',title:'Prepara tu primera práctica profesional',description:'En Career Mirror vas a elegir experiencias que muestren cómo trabajas. Después podrás volver a tu misión de Tu Ruta.'}
   } else if (!input.a3RouteClosed && resumeDay > 30 && !completed.has(resumeDay)) {
     const alreadyTrained = resumeCheckpoint && modules.some(id => normalizeA3ModuleId(id) === resumeCheckpoint.id)
     next = {
@@ -132,13 +133,13 @@ export function buildJourneyFlow(input: FlowInput) {
   } else if (cycleComplete) {
     next={href:'/despega/a2/resultados',label:`Revisar mi ciclo de ${activeHorizon} días`,title:'Revisa la evidencia de tu ciclo',description:'La finalización del ciclo no amplía automáticamente tu ruta. Revisa el balance y las opciones habilitadas para continuar.'}
   } else {
-    next={href:`/despega/a2/dia-${resumeDay}`,label:`Continuar día ${resumeDay}`,title:'Retoma una acción pendiente',description:'Se prioriza el primer día sin finalización registrada dentro de lo habilitado; un día abierto no se cuenta como completado.'}
+    next={href:`/despega/a2/dia-${resumeDay}`,label:`Continuar día ${resumeDay}`,title:'Retoma una acción pendiente',description:'Continúa desde la primera misión que tienes pendiente. Al completarla, su registro se sumará a tu ciclo.'}
   }
   const cards=stages.map(stage=>{
     const allowed=stage.id==='A4'?radarAvailable:stage.id==='A1'?input.access.a1:onboardingComplete&&input.access.a2&&input.access[stage.id.toLowerCase() as keyof FlowInput['access']]
     const done=stage.id==='A1'?onboardingComplete:stage.id==='A2'?completedDays.length===90:stage.id==='A3'?input.a3RouteClosed:false
     const active=allowed&&(stage.id==='A4'?radarJourneyAvailable&&!personalPractice:stage.id==='A1'?!onboardingComplete:next.href.startsWith(`/despega/${stage.id.toLowerCase()}`))
-    const state=!allowed?'locked':done?'completed':active?'active':'available'
+    const state: FlowCardState=!allowed?'locked':done?'completed':active?'active':'available'
     const detail=stage.id==='A1'?(onboardingComplete?'Lectura y contexto revisados':'Informe al terminar la evaluación; C2 añade contexto para Tu Ruta')
       :stage.id==='A2'?`${cycleCompletedDays}/${activeHorizon} días del ciclo activo · ${completedDays.length} días registrados en total`
       :stage.id==='A3'?(personalPractice?'Opcional para tu objetivo personal; no bloquea Tu Ruta':input.a3RouteClosed?'Cierre de ruta registrado':modules.includes(checkpoint)?'Primer checkpoint registrado; continúa los módulos habilitados':'Primer checkpoint desde el Día 7 de A2')

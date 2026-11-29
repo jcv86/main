@@ -1,50 +1,54 @@
 import Link from 'next/link'
-import { ArrowRight, KeyRound, Rocket, User } from 'lucide-react'
+import { KeyRound, Mail, User } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
 
 export default function ComenzarPage() {
   return (
-    <main className="min-h-screen bg-background">
-      <section className="container mx-auto px-4 py-20 md:py-28">
-        <div className="mx-auto max-w-3xl text-center">
-          <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-purple/10">
-            <Rocket className="h-7 w-7 text-purple" />
-          </div>
-          <h1 className="mb-6 text-4xl font-bold tracking-tight text-purple md:text-6xl">
-            Tu transformación profesional continúa aquí
-          </h1>
-          <p className="mx-auto max-w-2xl text-lg text-muted-foreground">
-            Si ya comenzaste tu recorrido, ingresa con la misma cuenta para recuperar tu progreso. El acceso para nuevos participantes se habilita mediante invitación.
-          </p>
+    <main className="min-h-screen bg-background text-foreground">
+      <div className="mx-auto w-full max-w-4xl space-y-8 px-5 py-8 sm:px-8 sm:py-14">
+        <Link href="/" className="inline-flex min-h-11 items-center gap-3 rounded-lg font-semibold">
+          <img src="/pwa/dtc-192.png" width="36" height="36" alt="" className="rounded-lg" />
+          Despega Tu Carrera
+        </Link>
+        <header className="space-y-3">
+          <h1 className="text-balance text-4xl font-bold tracking-tight sm:text-5xl">Tu espacio profesional</h1>
+          <p className="max-w-xl text-lg leading-relaxed text-muted-foreground">Vuelve a tu recorrido o entra al piloto con la invitación que recibiste.</p>
+        </header>
+        <Card className="border-t-2 border-t-primary">
+          <CardContent className="flex flex-col gap-6 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-7">
+            <div className="space-y-2">
+              <User className="h-6 w-6 text-[var(--dtc-indigo-300)]" aria-hidden="true" />
+              <h2 className="text-2xl font-semibold">Ya tengo cuenta</h2>
+              <p className="max-w-md leading-relaxed text-muted-foreground">Usa la misma cuenta de Google o LinkedIn para retomar tus misiones y consultar tus informes.</p>
+            </div>
+            <Button asChild className="h-auto min-h-11 shrink-0 whitespace-normal bg-emerald-700 text-white hover:bg-emerald-800">
+              <Link href="/despega">Entrar a mi recorrido</Link>
+            </Button>
+          </CardContent>
+        </Card>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Card id="invitacion">
+            <CardHeader>
+              <KeyRound className="mb-2 h-5 w-5" aria-hidden="true" />
+              <h2 className="text-xl font-semibold">Tengo una invitación</h2>
+            </CardHeader>
+            <CardContent><p className="leading-relaxed text-muted-foreground">Abre el enlace personal que recibiste. Desde ahí podrás validar tu invitación e ingresar con tu cuenta.</p>
+              <Link href="/contact" className="mt-3 inline-flex min-h-11 items-center rounded-md font-semibold underline underline-offset-4">Necesito ayuda con mi invitación</Link>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <Mail className="mb-2 h-5 w-5" aria-hidden="true" />
+              <h2 className="text-xl font-semibold">Solicitar acceso</h2>
+            </CardHeader>
+            <CardContent><p className="leading-relaxed text-muted-foreground">Si quieres participar, cuéntanos qué objetivo profesional te gustaría trabajar durante el piloto.</p>
+              <Link href="/contact" className="mt-3 inline-flex min-h-11 items-center rounded-md font-semibold underline underline-offset-4">Contactar al equipo</Link>
+            </CardContent>
+          </Card>
         </div>
-
-        <div className="mx-auto mt-14 grid max-w-5xl gap-6 md:grid-cols-3">
-          <Card className="border-purple/30">
-            <CardHeader><User className="mb-2 h-7 w-7 text-purple" /><CardTitle>Ya tengo cuenta</CardTitle></CardHeader>
-            <CardContent className="space-y-5">
-              <p className="text-sm text-muted-foreground">Continúa con Google o LinkedIn sin perder tus respuestas ni tu avance.</p>
-              <Button asChild className="w-full bg-purple text-white"><Link href="/auth/signin?next=%2Fdespega">Ingresar <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>
-            </CardContent>
-          </Card>
-
-          <Card id="invitacion" className="border-cyan/30">
-            <CardHeader><KeyRound className="mb-2 h-7 w-7 text-cyan" /><CardTitle>Tengo una invitación</CardTitle></CardHeader>
-            <CardContent className="space-y-5">
-              <p className="text-sm text-muted-foreground">Abre el enlace personal que recibiste. La invitación se valida automáticamente antes de ingresar.</p>
-              <Button asChild variant="outline" className="w-full"><Link href="/auth/signin">Ir al ingreso</Link></Button>
-            </CardContent>
-          </Card>
-
-          <Card className="border-teal/30">
-            <CardHeader><Rocket className="mb-2 h-7 w-7 text-teal" /><CardTitle>Solicitar acceso</CardTitle></CardHeader>
-            <CardContent className="space-y-5">
-              <p className="text-sm text-muted-foreground">Cuéntanos sobre tu objetivo profesional y te contactaremos cuando haya un cupo.</p>
-              <Button asChild variant="outline" className="w-full"><Link href="/contact">Contactar al equipo</Link></Button>
-            </CardContent>
-          </Card>
-        </div>
-      </section>
+        <Link href="/como-funciona#ejemplo-de-recorrido" className="inline-flex min-h-11 items-center rounded-md text-sm font-semibold underline underline-offset-4">Ver un ejemplo antes de ingresar</Link>
+      </div>
     </main>
   )
 }
