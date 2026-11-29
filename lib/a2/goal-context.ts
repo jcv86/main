@@ -88,6 +88,21 @@ export async function currentReviewItem(client: Client, owner: string, day: numb
   return reviewItem(data)
 }
 
+export async function practiceEvidence(client: Client, owner: string, day: number, sourceId: string) {
+  const active = await latestSource(client, owner, day)
+  if (active.error) throw active.error
+  const item = reviewItem(active.data)
+  if (item?.sourceId !== sourceId) return null
+  const { data, error } = await client.from('a2_user_task_completions').select('evidence:submission->evidence')
+    .eq('user_id', owner).eq('day', day).not('completed_at', 'is', null)
+    .order('completed_at', { ascending: false }).order('id', { ascending: false }).limit(1).maybeSingle()
+  if (error) throw error
+  const evidence = data?.evidence
+  if (typeof evidence !== 'string' || !evidence.trim()) return null
+  const plan = active.data.type === PLAN_TYPE ? readStoredPlan(active.data.content) : await planForAction(client, owner, day, sourceId)
+  return { owner, day, sourceId, objective: plan?.objective ?? null, focus: plan?.focus ?? null, evidence: evidence.trim() }
+}
+
 export async function readDayGoal(client: Client, userId: string, day: number, requestedSource?: string) {
   const latestForm = (table: string) => client.from(table).select('responses').eq('user_id', userId)
     .not('completed_at', 'is', null).order('completed_at', { ascending: false }).order('id', { ascending: false }).limit(1).maybeSingle()

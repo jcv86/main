@@ -110,6 +110,7 @@ function harness(options = {}) {
   }
   return { rows, writes, calls, pilotCalls,
     post: async (value = base, headers = {}, raw) => inspect(await route.POST(new Request('https://synthetic.invalid/api/a2/practice-adjustments', { method: 'POST', headers: { origin: 'https://synthetic.invalid', 'content-type': 'application/json', ...headers }, body: raw ?? JSON.stringify(value) }))),
+    evidence: async (day, source) => inspect(await route.GET(new Request('https://synthetic.invalid/api/a2/practice-adjustments?view=evidence&day=' + day + '&source=' + source))),
     history: async () => inspect(await route.GET(new Request('https://synthetic.invalid/api/a2/practice-adjustments?view=history'))),
     agenda: async () => inspect(await route.GET(new Request('https://synthetic.invalid/api/a2/practice-adjustments?view=reviews'))),
     goal: async (day = 3, source = '') => inspect(await route.GET(new Request('https://synthetic.invalid/api/a2/practice-adjustments?view=goal&day=' + day + (source ? '&fromReview=' + source : '')))),
@@ -399,5 +400,27 @@ test('history handles missing objectives and excludes foreign, locked and inacce
   }
   assert.equal((await harness({readError:true}).history()).response.status, 500)
   assert.equal(narrow.writes.length, 0)
+})
+test('rehearsal reads the full submitted evidence for the exact current action and owner', async () => {
+  const evidence = 'Observé cómo se tomaba la decisión. '.repeat(12) + 'Conservo el dato de cierre.'
+  const tables = { a2_user_task_completions: [
+    { user_id: USER, day: 3, completed_at: '2026-11-08', submission: { evidence, reflection: 'PRIVATE_REFLECTION' } },
+    { user_id: OTHER, day: 3, completed_at: '2026-11-10', submission: { evidence: 'PRIVATE_FOREIGN' } },
+  ] }
+  const h = harness({ tables })
+  await h.post(plan)
+  const row = (await h.history()).body.entries[0]
+  assert.ok(row.evidence.length < evidence.length)
+  assert.deepEqual((await h.evidence(3, row.sourceId)).body, { owner: USER, day: 3, sourceId: row.sourceId, focus: plan.focus, objective: plan.objective, evidence })
+  assert.equal((await h.evidence(4, row.sourceId)).response.status, 409)
+  assert.equal((await h.evidence(3, 'bad')).response.status, 400)
+  assert.equal((await h.evidence(2, row.sourceId)).response.status, 404)
+  await h.post(base)
+  assert.equal((await h.evidence(3, row.sourceId)).response.status, 404)
+  assert.equal((await h.evidence(3, base.requestId)).body.focus, plan.focus)
+  assert.equal((await harness({ tables, rows: h.rows.map(r => ({ ...r, user_id: OTHER })) }).evidence(3, base.requestId)).response.status, 404)
+  assert.equal((await harness({ rows: h.rows }).evidence(3, base.requestId)).response.status, 404)
+  assert.equal((await harness({ tables, rows:h.rows, beforeA2:true }).evidence(3, base.requestId)).response.status, 403)
+  assert.equal(h.writes.length, 2)
 })
 ;(async () => { for (const { name, run } of tests) { await run() } console.log(JSON.stringify({ evidenceLevel: 'real_route_and_sdk_synthetic_http', tests: tests.length, beforeA2Denied: true, ownerHistoryRestoresDraft: true, idempotentAppendOnly: true, liveAuthOrRls: false })) })().catch(error => { console.error(error); process.exitCode = 1 })

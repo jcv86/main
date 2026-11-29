@@ -1,15 +1,17 @@
 'use client'
 
 import Link from 'next/link'
+import { RehearsalGuide, SourceState, usePracticeSource } from '@/components/journey/practice-rehearsal'
+import { PracticeTimer } from '@/components/journey/practice-timer'
+import { REHEARSAL, type PracticeLink } from '@/lib/a2/rehearsal'
 import { EvidenceFeedback } from '@/components/a3/evidence-feedback'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react'
 import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
-  Clock,
   FileText,
   MessageSquare,
   Save,
@@ -76,6 +78,7 @@ function TextAreaField({
   onChange,
   placeholder,
   minHeight = 'min-h-36',
+  inputRef,
 }: {
   label: string
   description: string
@@ -83,17 +86,19 @@ function TextAreaField({
   onChange: (value: string) => void
   placeholder: string
   minHeight?: string
+  inputRef?: RefObject<HTMLTextAreaElement | null>
 }) {
+  const fieldId = useId()
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <label className="font-medium text-white">{label}</label>
+          <label htmlFor={fieldId} className="font-medium text-white">{label}</label>
           <p className="mt-1 text-xs text-white/50">{description}</p>
         </div>
         <span className="text-xs text-white/40">{countAnswerWords(value)} palabras</span>
       </div>
-      <textarea
+      <textarea id={fieldId} ref={inputRef}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
@@ -103,7 +108,7 @@ function TextAreaField({
   )
 }
 
-export function AnswerArchitectureStudio({ caseId }: { caseId: string }) {
+export function AnswerArchitectureStudio({ caseId, practice }: { caseId: string; practice?: PracticeLink | null }) {
   const router = useRouter()
   const [draft, setDraft] = useState<AnswerArchitectureDraft>(
     EMPTY_ANSWER_ARCHITECTURE_DRAFT,
@@ -114,7 +119,8 @@ export function AnswerArchitectureStudio({ caseId }: { caseId: string }) {
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [completion, setCompletion] = useState<CompletionSummary | null>(null)
-  const [timerSeconds, setTimerSeconds] = useState<number | null>(null)
+  const starField = useRef<HTMLTextAreaElement>(null)
+  const sourceHeading = useRef<HTMLHeadingElement>(null)
   const practiceQuestion = context.likelyQuestions.includes(draft.selectedQuestion || '') ? draft.selectedQuestion || '' : ''
   const saving = useRef(false)
   const ownerGeneration = useRef(0)
@@ -128,10 +134,16 @@ export function AnswerArchitectureStudio({ caseId }: { caseId: string }) {
     onReset: () => {
       ownerGeneration.current++; saving.current = false
       setDraft(EMPTY_ANSWER_ARCHITECTURE_DRAFT); setCompletion(null); setSubmitting(false); setSubmitError(null)
-      setContext(EMPTY_CONTEXT); setContextError(null); setContextLoading(true); setTimerSeconds(null)
+      setContext(EMPTY_CONTEXT); setContextError(null); setContextLoading(true)
     },
     enabled: !completion && !contextLoading && !contextError,
   })
+
+  const reference = usePracticeSource(ownerId ? practice?.day : undefined, practice?.sourceId, ownerId ?? undefined)
+  const linkedQuestion = practice && reference.source ? REHEARSAL[practice.conversation].question : ''
+  useEffect(() => {
+    if (reference.source && window.location.hash === '#evidencia-de-mi-practica') sourceHeading.current?.focus()
+  }, [reference.source])
 
   useEffect(() => {
     if (!ownerId) return
@@ -159,20 +171,6 @@ export function AnswerArchitectureStudio({ caseId }: { caseId: string }) {
       .finally(() => { if (!controller.signal.aborted) setContextLoading(false) })
     return () => controller.abort()
   }, [ownerId, caseId])
-
-  useEffect(() => {
-    if (timerSeconds === null || timerSeconds <= 0) return
-    const timer = window.setInterval(() => {
-      setTimerSeconds((current) => {
-        if (current === null || current <= 1) {
-          window.clearInterval(timer)
-          return null
-        }
-        return current - 1
-      })
-    }, 1000)
-    return () => window.clearInterval(timer)
-  }, [timerSeconds])
 
   const validation = useMemo(
     () => validateAnswerArchitectureSubmission(MODULE, [], draft, context),
@@ -348,6 +346,19 @@ export function AnswerArchitectureStudio({ caseId }: { caseId: string }) {
         <fieldset disabled={submitting || !draftReady || contextLoading || Boolean(contextError)} className="grid min-w-0 gap-5">
           <legend className="sr-only">Editor de respuestas</legend>
           <div className="min-w-0 space-y-5">
+            {practice && <Card id="evidencia-de-mi-practica" className="scroll-mt-24 space-y-4 rounded-xl border-border p-4 sm:p-6">
+              <h2 ref={sourceHeading} tabIndex={-1} className="text-lg font-semibold">Preparar mi {practice.conversation === 'promotion' ? 'conversación de ascenso' : 'entrevista'} con la práctica del día {practice.day}</h2>
+              {reference.source ? <>
+                <RehearsalGuide source={reference.source} conversation={practice.conversation} />
+                <Button type="button" variant="outline" disabled={draft.challengeStar.includes(reference.source.evidence)} onClick={() => {
+                  const source = reference.source
+                  if (!source || saving.current || draft.challengeStar.includes(source.evidence)) return
+                  const citation = 'Apunte de mi práctica del día ' + source.day + '\n' + source.evidence
+                  update('challengeStar', draft.challengeStar + (draft.challengeStar.trim() ? '\n\n' : '') + citation)
+                  starField.current?.focus()
+                }}>{draft.challengeStar.includes(reference.source.evidence) ? 'Evidencia incluida en mi historia' : 'Añadir evidencia a mi historia STAR'}</Button>
+              </> : <SourceState error={reference.error} retry={reference.retry} />}
+            </Card>}
             <Card id="mensaje-profesional" className="scroll-mt-24 rounded-xl border-white/10 bg-white/[0.03] p-4 sm:p-6">
               <div className="mb-5 flex items-center gap-3">
                 <FileText className="h-5 w-5 text-[rgb(200,130,200)]" />
@@ -393,6 +404,7 @@ export function AnswerArchitectureStudio({ caseId }: { caseId: string }) {
                 <div id="practica-star" className="scroll-mt-24 space-y-2 [@container(min-width:50rem)]:row-span-2">
                 {practiceQuestion && <p className="rounded-lg bg-cyan-400/10 p-3 text-sm text-cyan-100"><strong>Pregunta de práctica:</strong> {practiceQuestion}</p>}
                 <TextAreaField
+                  inputRef={starField}
                   label="Historia de desafío STAR"
                   description="Ordena situación, tu acción y resultado conocido. Puedes señalar un dato pendiente sin inventarlo."
                   value={draft.challengeStar}
@@ -401,9 +413,9 @@ export function AnswerArchitectureStudio({ caseId }: { caseId: string }) {
                   minHeight="min-h-52"
                 />
                 <EvidenceFeedback
-                  key={practiceQuestion ? JSON.stringify([ownerId, practiceQuestion]) : ownerId}
+                  key={linkedQuestion ? JSON.stringify([ownerId, practice?.sourceId, linkedQuestion]) : practiceQuestion ? JSON.stringify([ownerId, practiceQuestion]) : ownerId}
                   disabled={submitting}
-                  question={practiceQuestion || 'Cuéntame un desafío: ¿qué ocurrió, qué hiciste tú y cuál fue el resultado?'}
+                  question={practiceQuestion || linkedQuestion || 'Cuéntame un desafío: ¿qué ocurrió, qué hiciste tú y cuál fue el resultado?'}
                   answer={draft.challengeStar}
                   context={[context.jobTitle, context.company].filter(Boolean).join(' · ')}
                   onApplyAttempt={(answer) => update('challengeStar', answer)}
@@ -434,27 +446,8 @@ export function AnswerArchitectureStudio({ caseId }: { caseId: string }) {
                     <p className="text-sm text-white/50">Mantén la misma idea y aumenta progresivamente la profundidad.</p>
                   </div>
                 </div>
-                <div className="flex gap-2">
-                  {[30, 45, 60].map((seconds) => (
-                    <Button
-                      key={seconds}
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setTimerSeconds(seconds)}
-                    >
-                      <Clock className="mr-1 h-3.5 w-3.5" />
-                      {seconds}s
-                    </Button>
-                  ))}
-                </div>
+                <PracticeTimer key={ownerId} />
               </div>
-
-              {timerSeconds !== null && (
-                <div className="mb-5 rounded-lg border border-[rgba(170,70,170,0.35)] bg-[rgba(170,70,170,0.08)] p-4 text-center">
-                  <p className="text-xs uppercase tracking-wide text-white/50">Tiempo restante</p>
-                  <p className="mt-1 text-3xl font-bold text-[rgb(210,145,210)]">{timerSeconds}s</p>
-                </div>
-              )}
 
               <div className="grid min-w-0 gap-5 [@container(min-width:60rem)]:grid-cols-3">
                 <TextAreaField

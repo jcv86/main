@@ -7,7 +7,7 @@ import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { CLOSURE_BASE as base, CLOSURE_PORT, closureLab, closureServerEnv,
   readClosureFixtures, safeFailure } from './closure-lab.mjs'
-import { verifyEarlyObjective, verifySavedObjective, verifyPracticeGoal } from './closure-objective.mjs'
+import { verifyEarlyObjective, verifySavedObjective, verifyPracticeGoal, verifyPracticeRehearsal } from './closure-objective.mjs'
 import { captureUiJsonResponse } from './closure-response.mjs'
 import { choiceControlLayout } from './closure-control-layout.mjs'
 import { verifyCaseHandoff } from './closure-case-handoff.mjs'
@@ -486,6 +486,10 @@ try {
   activeStep = 'practice_goal'
   await verifyPracticeGoal({ page:await alphaContext.newPage(), base, api, betaClient, db, record })
   assert.deepEqual(deliveryLayout.filter(item=>item.documentWidth>item.viewport+1),[],'Delivery pages must fit both viewports')
+
+  await startPhase('practice-rehearsal')
+  activeStep = 'practice_rehearsal'
+  await verifyPracticeRehearsal({ page:await alphaContext.newPage(), other:await betaContext.newPage(), base, api, alpha, db, record })
 
   await startPhase('c1-receipt')
   activeStep = 'c1_submit_and_reopen'

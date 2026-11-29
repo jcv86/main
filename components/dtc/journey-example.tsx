@@ -57,7 +57,7 @@ const historyExample: PracticeHistoryEntry[] = [
     date: '2026-11-28', evidence: null, review: { progress: 'blocked', observation: 'Me faltó el dato de cierre del proyecto.',
       nextStep: 'Pediré el dato al equipo el lunes.' } },
   { day: 3, sourceId: exampleReview.sourceId, objective: interviewGoal, action: exampleReview.action, date: '2026-11-29',
-    review: exampleReview, evidence: 'Guardé la primera grabación de mi respuesta sobre el proyecto.' },
+    review: exampleReview, evidence: 'Guardé la primera grabación. Expliqué cómo coordiné al equipo para cerrar el proyecto. Me falta contrastar el resultado con el informe de cierre.' },
 ]
 
 function ExampleContinuation() {
@@ -79,13 +79,16 @@ function ExampleContinuation() {
 
 export function JourneyExample() {
   const [selected, setSelected] = useState(0)
+  const [showRehearsal, setShowRehearsal] = useState(false)
   const [showReview, setShowReview] = useState(false)
   useEffect(() => {
     function followLink() {
+      const rehearsal = window.location.hash === '#ensayar-con-evidencia'
+      setShowRehearsal(rehearsal)
       if (window.location.hash === '#continuar-mi-plan') {
         setSelected(examples.findIndex(item => item.label === 'Revisar mi avance'))
         setShowReview(true)
-      } else if (window.location.hash === '#historial-de-objetivos') {
+      } else if (window.location.hash === '#historial-de-objetivos' || rehearsal) {
         setSelected(examples.findIndex(item => item.label === 'Ver mi historial'))
         setShowReview(false)
       }
@@ -104,17 +107,17 @@ export function JourneyExample() {
       </div>
       <div id="historial-de-objetivos" role="group" aria-label="Elegir ejemplo" className="scroll-mt-20 flex flex-wrap gap-2">
         {examples.map(({ label }, index) => (
-          <button key={label} type="button" aria-pressed={selected === index} onClick={() => { setSelected(index); setShowReview(false) }}
+          <button key={label} type="button" aria-pressed={selected === index} onClick={() => { setSelected(index); setShowReview(false); setShowRehearsal(false) }}
             className="min-h-11 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring aria-pressed:border-ring aria-pressed:bg-secondary">
             {label}
           </button>
         ))}
       </div>
       <div id="continuar-mi-plan" className="scroll-mt-20 space-y-4">
-        {example.label === 'Ver mi historial' ? <section aria-label="Historial de mis objetivos" className="space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-6">
+        <div id="ensayar-con-evidencia" className="scroll-mt-20">{example.label === 'Ver mi historial' ? <section aria-label="Historial de mis objetivos" className="scroll-mt-20 space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-6">
           <h3 className="text-xl font-semibold">Historial de mis objetivos</h3>
-          <PracticeHistoryList entries={historyExample} today="2026-11-29" />
-        </section> : <JourneyNextStep flow={example.flow} example />}
+          <PracticeHistoryList key={String(showRehearsal)} entries={historyExample} today="2026-11-29" example initialRehearsal={showRehearsal ? exampleReview.sourceId : undefined} />
+        </section> : <JourneyNextStep flow={example.flow} example />}</div>
         {example.label === 'Revisar mi avance' && <div className="space-y-3">
           <p className="text-sm text-muted-foreground">En este ejemplo estás en el día 7. Hoy toca revisar una acción que elegiste el día 3.</p>
           {showReview ? <ExampleContinuation /> :

@@ -3,18 +3,20 @@
 import { useEffect, useId, useState } from 'react'
 import { ChevronDown, History } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { reviewLabel } from '@/lib/a2/goal-plan'
+import { PracticeRehearsal } from './practice-rehearsal'
+import { reviewLabel, suggestFocus } from '@/lib/a2/goal-plan'
 import { REVIEW_OUTCOMES, type PracticeHistoryEntry } from '@/lib/a2/goal-review'
 
 type Filter = 'all' | 'pending' | 'evidence'
 const perPage = 3
 const goalValue = (value: string | null) => value === null ? 'unassigned' : 'goal:' + value
 
-export function PracticeHistoryList({ entries, today, onSelect }: {
-  entries: PracticeHistoryEntry[]; today: string; onSelect?: (day: number, review: boolean) => void
+export function PracticeHistoryList({ entries, today, onSelect, example = false, initialRehearsal }: {
+  entries: PracticeHistoryEntry[]; today: string; example?: boolean; initialRehearsal?: string; onSelect?: (day: number, review: boolean) => void
 }) {
   const [goal, setGoal] = useState('all')
-  const [filter, setFilter] = useState<Filter>('all')
+  const [filter, setFilter] = useState<Filter>(initialRehearsal ? 'evidence' : 'all')
+  const [rehearsing, setRehearsing] = useState<string | null>(initialRehearsal ?? null)
   const [limit, setLimit] = useState(perPage)
   if (!entries.length) return <p className="text-sm text-muted-foreground">Cuando guardes tu primer plan o ajuste en Tu Ruta, podrás volver a verlo aquí.</p>
 
@@ -33,13 +35,13 @@ export function PracticeHistoryList({ entries, today, onSelect }: {
     <p className="text-sm text-muted-foreground">Cada día muestra la última acción que guardaste y, cuando las hay, tu revisión y la evidencia de la misión.</p>
     {goals.length > 1 && <label className="grid gap-1 text-sm font-semibold">Filtrar por objetivo
       <select className="min-h-11 w-full min-w-0 max-w-full rounded-lg border border-border bg-background px-3" value={selection}
-        onChange={event => { setGoal(event.target.value); setLimit(perPage) }}>
+        onChange={event => { setGoal(event.target.value); setLimit(perPage); setRehearsing(null) }}>
         <option value="all">Todos mis objetivos</option>
         {goals.map(value => <option key={goalValue(value)} value={goalValue(value)}>{value ?? 'Sin objetivo registrado'}</option>)}
       </select></label>}
     <div role="group" aria-label="Filtrar prácticas" className="flex flex-wrap gap-2">
       {filters.map(item => <Button key={item.id} type="button" variant={filter === item.id ? 'default' : 'outline'}
-        aria-pressed={filter === item.id} onClick={() => { setFilter(item.id); setLimit(perPage) }}>{item.label} ({item.rows.length})</Button>)}
+        aria-pressed={filter === item.id} onClick={() => { setFilter(item.id); setLimit(perPage); setRehearsing(null) }}>{item.label} ({item.rows.length})</Button>)}
     </div>
     <p role="status" className="sr-only">{visible.length} {visible.length === 1 ? 'práctica' : 'prácticas'} para esta selección.</p>
     {visible.length ? <ol className="divide-y divide-border">
@@ -56,9 +58,15 @@ export function PracticeHistoryList({ entries, today, onSelect }: {
           {entry.review && <><div><dt className="font-semibold">Lo que observaste</dt><dd>{entry.review.observation}</dd></div>
             <div><dt className="font-semibold">Siguiente paso que elegiste</dt><dd>{entry.review.nextStep}</dd></div></>}
         </dl>}
+        <div className="flex flex-wrap gap-2">{entry.evidence && <Button type="button" variant="outline" aria-expanded={rehearsing === entry.sourceId}
+          onClick={() => setRehearsing(rehearsing === entry.sourceId ? null : entry.sourceId)}>
+          {rehearsing === entry.sourceId ? 'Cerrar ensayo' : 'Ensayar con esta evidencia'}
+        </Button>}
         {onSelect && <Button type="button" variant="outline" onClick={() => onSelect(entry.day, !entry.review)}>
           {entry.review ? 'Abrir la práctica' : 'Abrir la revisión'} del día {entry.day}
-        </Button>}
+        </Button>}</div>
+        {entry.evidence && rehearsing === entry.sourceId && <PracticeRehearsal key={entry.sourceId} day={entry.day} sourceId={entry.sourceId}
+          example={example ? { day: entry.day, sourceId: entry.sourceId, evidence: entry.evidence, objective: entry.objective, focus: suggestFocus(entry.objective ?? '') } : undefined} />}
       </li>)}
     </ol> : <p className="rounded-lg bg-secondary/50 p-4 text-sm">{filter === 'pending' ? 'Ya revisaste todas las acciones de esta selección.' : 'Todavía no hay evidencia guardada en las misiones de esta selección.'}</p>}
     {limit < visible.length && <Button type="button" variant="outline" onClick={() => setLimit(value => value + perPage)}>Ver más prácticas</Button>}

@@ -5,7 +5,7 @@ import { getJourneyForCurrentUser } from '@/lib/journey/service'
 import { checkA2PilotAccess } from '@/lib/a2/api-access'
 import { getA2ProgressSnapshot } from '@/lib/a2/server-progress'
 import { adjustmentRequestSchema, adjustmentContent, readAdjustmentContent } from '@/lib/a2/practice-adjustment'
-import { readDayGoal, canChangePlan, planForAction, firstPlanId, reviewForPlan, storedPlanById, currentReviewItem, pendingGoalReviews, practiceHistory, reviewDocumentId, REVIEW_TYPE, PLAN_TYPE, ADJUSTMENT_TYPE as TYPE } from '@/lib/a2/goal-context'
+import { readDayGoal, canChangePlan, planForAction, firstPlanId, reviewForPlan, storedPlanById, currentReviewItem, pendingGoalReviews, practiceHistory, practiceEvidence, reviewDocumentId, REVIEW_TYPE, PLAN_TYPE, ADJUSTMENT_TYPE as TYPE } from '@/lib/a2/goal-context'
 import { goalReviewSchema, reviewContent } from '@/lib/a2/goal-review'
 import { goalPlanContent, goalPlanSchema, type PlanOrigin } from '@/lib/a2/goal-plan'
 
@@ -48,13 +48,20 @@ export async function GET(request: Request) {
     const overview = view === 'reviews' || view === 'history'
     if (!overview && (!Number.isInteger(day) || day < 1 || day > 90)) return NextResponse.json({ error: 'Día inválido' }, { status: 400, headers })
     const supabase = await createClient()
-    if (view === 'goal' || overview) {
+    if (view === 'goal' || view === 'evidence' || overview) {
       const journey = await getJourneyForCurrentUser()
       if (!journey || journey.user.id !== user.id || !journey.access.a2) return NextResponse.json({ error: 'Tu Ruta aún no está habilitada.' }, { status: 403, headers })
       const snapshot = await getA2ProgressSnapshot(user.id, supabase)
       if (view === 'history') return NextResponse.json({ entries: await practiceHistory(supabase, user.id, snapshot.highestUnlockedDay) }, { headers })
       if (view === 'reviews') return NextResponse.json({ items: await pendingGoalReviews(supabase, user.id, snapshot.highestUnlockedDay) }, { headers })
       if (day > snapshot.highestUnlockedDay) return NextResponse.json({ error: 'Este día todavía no está disponible.' }, { status: 409, headers })
+      if (view === 'evidence') {
+        const source = goalReviewSchema.shape.sourceId.safeParse(params.get('source'))
+        if (!source.success) return NextResponse.json({ error: 'Referencia de práctica inválida.' }, { status: 400, headers })
+        const entry = await practiceEvidence(supabase, user.id, day, source.data)
+        if (!entry) return NextResponse.json({ error: 'La evidencia ya no está disponible para esta acción.' }, { status: 404, headers })
+        return NextResponse.json(entry, { headers })
+      }
       const from = params.get('fromReview')
       if (from !== null && !goalReviewSchema.shape.sourceId.safeParse(from).success) return NextResponse.json({ error: 'Revisión inválida.' }, { status: 400, headers })
       return NextResponse.json(await readDayGoal(supabase, user.id, day, from ?? undefined), { headers })
