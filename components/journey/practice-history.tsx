@@ -41,7 +41,7 @@ export function PracticeHistoryList({ entries, today, onSelect }: {
       {filters.map(item => <Button key={item.id} type="button" variant={filter === item.id ? 'default' : 'outline'}
         aria-pressed={filter === item.id} onClick={() => { setFilter(item.id); setLimit(perPage) }}>{item.label} ({item.rows.length})</Button>)}
     </div>
-    <p role="status" className="sr-only">{visible.length} prácticas para esta selección.</p>
+    <p role="status" className="sr-only">{visible.length} {visible.length === 1 ? 'práctica' : 'prácticas'} para esta selección.</p>
     {visible.length ? <ol className="divide-y divide-border">
       {visible.slice(0, limit).map(entry => <li key={entry.sourceId} className="min-w-0 space-y-2 py-4 [overflow-wrap:anywhere]">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
