@@ -32,7 +32,7 @@ export default function DtcHero() {
             </h1>
 
             <p className="mt-6 max-w-[650px] text-pretty text-base leading-7 sm:text-lg" style={{ color: COLORS.textMuted }}>
-              Conoce tus preferencias, elige un objetivo y trabaja en él durante un primer ciclo de 30 días. Puedes ampliar tu ruta a 60 o 90 días y practicar con una oferta que te interese.
+              Tu ruta empieza con un ciclo de 30 días y puede ampliarse a 60 o 90. Vera usa tus respuestas y tus prácticas para ayudarte a comparar opciones. Tú eliges el siguiente paso.
             </p>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
