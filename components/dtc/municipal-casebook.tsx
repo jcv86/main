@@ -5,7 +5,7 @@ import type { Casebook, CaseTarget } from '@/lib/dtc/municipal-casebook'
 import { normalizeTerm } from '@/lib/dtc/municipal-match'
 import { displayDay } from '@/lib/dtc/municipal-office'
 
-type Props = { book: Casebook; today: string; open: (target: CaseTarget) => void; demo: boolean }
+type Props = { book: Casebook; today: string; open: (target: CaseTarget) => void; demo: boolean; demoAI?: boolean; aiScope?: { officeId: string; revision: number; userId: string } }
 type Event = Casebook['events'][number]
 type Filters = { kind: Event['kind'] | ''; query: string; from: string; to: string }
 const clear: Filters = { kind: '', query: '', from: '', to: '' }
@@ -31,7 +31,7 @@ export function MunicipalCasebook(props: Props) {
   return <CasebookView key={props.book.code} {...props} />
 }
 
-function CasebookView({ book, today, open, demo }: Props) {
+function CasebookView({ book, today, open, demo, demoAI, aiScope }: Props) {
   const uid = useId()
   const [filters, setFilters] = useState(clear)
   const [oldest, setOldest] = useState(false)
@@ -113,7 +113,7 @@ function CasebookView({ book, today, open, demo }: Props) {
         {demo && <p className="mt-3 text-xs text-teal-200">Demostración con datos ficticios.</p>}
       </header>
 
-      <MunicipalAdvisorChat book={book} today={today} open={open} showSource={showSource} />
+      <MunicipalAdvisorChat aiScope={aiScope} demoAI={demoAI} book={book} today={today} open={open} showSource={showSource} />
 
       <section className="rounded-2xl bg-white p-5 text-slate-950 sm:p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4">

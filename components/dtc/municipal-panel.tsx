@@ -397,7 +397,9 @@ export function MunicipalPanel({ initial, saveAction, showCompanies = false, sho
               <p className="text-slate-300">{openCount} {openCount === 1 ? 'ficha abierta' : 'fichas abiertas'}{view === 'agenda' && ' · Vacantes y talleres compartidos'}</p>
             </div>}
             {view === 'casebook' && <div className="print:hidden">
-              {book ? <MunicipalCasebook key={book.code} book={book} today={today} open={resumeCase} demo={demo} />
+              {book ? <MunicipalCasebook key={book.code} book={book} today={today} open={resumeCase} demo={demo}
+                demoAI={demo && showCasebook && initial.role === 'staff' && initial.office === data.office && initial.today === today}
+                aiScope={demo ? undefined : { userId: data.userId, officeId: data.officeId, revision: data.revision }} />
                 : <p role="status" className="rounded-2xl bg-white/10 p-6">{roster.length ? 'La ficha seleccionada ya no está en esta cartera. Selecciona otra.' : 'Esta cartera aún no tiene expedientes.'}</p>}
             </div>}
             {view === 'plans' && <div className="print:hidden">
