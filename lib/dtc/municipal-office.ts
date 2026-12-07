@@ -1,4 +1,7 @@
-import type { settings, situations } from './municipal-plan'
+import { validDate, type settings, type situations } from './municipal-plan'
+import { parseSkills } from './municipal-match'
+import { changeVacancies, summarizeVacancies, type Company, type Vacancy, type VacancyChange } from './municipal-vacancies'
+export { vacancyState } from './municipal-vacancies'
 
 export const milestones = {
   missed: 'Sin respuesta',
@@ -12,13 +15,15 @@ export const milestones = {
 }
 
 export type Outcome = keyof typeof milestones
+export const historyLabels = { ...milestones, referred: 'Derivación registrada', ended: 'Proceso de selección finalizado' }
 export type Plan = {
   setting: keyof typeof settings
   situation: keyof typeof situations
   role: string
+  skills?: string[]
   date: string
 }
-type FollowUp = { day: string; outcome: Outcome; next: string }
+type FollowUp = { day: string; outcome: keyof typeof historyLabels; next: string; vacancy?: string; vacancyId?: string }
 export type Person = Plan & { code: string; created: string; history: FollowUp[] }
 export type Workshop = {
   id: string
@@ -29,8 +34,10 @@ export type Workshop = {
   present: string[]
   status: 'open' | 'finished' | 'cancelled'
 }
-export type Office = { people: Person[]; workshops: Workshop[] }
+export type Office = { people: Person[]; workshops: Workshop[]; companies?: Company[]; vacancies?: Vacancy[] }
 export type Change =
+  | VacancyChange
+  | { type: 'profile'; code: string; role: string; skills: string[] }
   | { type: 'person'; code: string; plan: Plan }
   | { type: 'follow'; code: string; outcome: Outcome; next: string }
   | { type: 'workshop'; title: string; date: string; capacity: number }
@@ -53,20 +60,31 @@ export function endsFollowUp(outcome: Outcome) {
   return outcome === 'hired' || outcome === 'closed'
 }
 
-function validDate(day: string, today: string) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(day) && day >= today && Number.isFinite(Date.parse(day))
-    && new Date(day).toISOString().slice(0, 10) === day
-}
-
 // Apply one intent to a freshly loaded revision. Never accept a replacement roster from the client.
 export function applyChange(office: Office, change: Change, today: string): Office | string {
   const { people, workshops } = office
-  if (change.type === 'person') {
+  if (change.type === 'company' || change.type === 'vacancy' || change.type === 'refer' ||
+      change.type === 'progress' || change.type === 'closeVacancy') {
+    if ('code' in change && !people.some(p => p.code === change.code && dueDate(p))) {
+      return 'Selecciona una ficha abierta de esta oficina.'
+    }
+    return changeVacancies(office, change, today)
+  }
+  if (change.type === 'person' || change.type === 'profile') {
+    const profile = change.type === 'person' ? change.plan : change
+    const role = profile.role.trim()
+    const skills = parseSkills((profile.skills ?? []).join(','))
+    if (role.length > 80 || skills.length > 15 || skills.some(s => s.length > 60)) return 'Revisa el cargo y las competencias.'
+    if (change.type === 'profile') {
+      const person = people.find(p => p.code === change.code)
+      if (!person || !dueDate(person)) return 'Selecciona una ficha abierta de esta oficina.'
+      return { ...office, people: people.map(p => p === person ? { ...p, role, skills } : p) }
+    }
     const code = change.code.trim().toUpperCase()
     if (!/^[A-Z]{2,5}-[0-9]{1,6}$/.test(code)) return 'Usa un código interno como OM-104.'
     if (people.some(p => p.code === code)) return 'Este código ya tiene ficha. Búscalo en Beneficiarios.'
     if (!validDate(change.plan.date, today)) return 'El seguimiento debe ser hoy o más adelante.'
-    const person = { ...change.plan, role: change.plan.role.trim(), code, created: today, history: [] }
+    const person = { ...change.plan, role, skills, code, created: today, history: [] }
     return { ...office, people: [...people, person] }
   }
   if (change.type === 'follow') {
@@ -134,7 +152,7 @@ export function summarize(office: Office, today: string) {
     open: pending.length,
     overdue: pending.filter(d => d < today).length,
     due: pending.filter(d => d === today).length,
-    contacted: people.filter(p => p.history.some(e => e.outcome !== 'missed' && e.outcome !== 'closed')).length,
+    contacted: people.filter(p => p.history.some(e => !['missed', 'closed', 'ended', 'referred'].includes(e.outcome))).length,
     support: people.filter(p => p.history.at(-1)?.outcome === 'support').length,
     tasks: withOutcome('completed'),
     applied: withOutcome('applied'),
@@ -145,6 +163,7 @@ export function summarize(office: Office, today: string) {
     attended: completed.reduce((n, w) => n + w.present.length, 0),
     participants: new Set(completed.flatMap(w => w.present)).size,
     scheduled: workshops.filter(w => w.status === 'open').length,
+    ...summarizeVacancies(office, today),
   }
 }
 

@@ -1,13 +1,37 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { ArrowUpRight, CalendarDays, Check, Printer, RotateCcw } from 'lucide-react'
 import { localDate, resources, rolePrompt, settings, situations } from '@/lib/dtc/municipal-plan'
+import { parseSkills } from '@/lib/dtc/municipal-match'
 import { Button } from '@/components/ui/button'
 import type { Plan } from '@/lib/dtc/municipal-office'
 
 type Setting = keyof typeof settings
 type Situation = keyof typeof situations
+
+export function SkillsField({ value, onChange }: { value: string; onChange: (text: string) => void }) {
+  const id = useId()
+  const skills = parseSkills(value)
+  let error = ''
+  if (skills.length > 15) error = 'Deja hasta 15 competencias distintas.'
+  else if (value.split(/[,;\n]/).some(item => item.trim().length > 60)) error = 'Cada competencia admite hasta 60 caracteres.'
+  else if (value.trim() && !skills.length) error = 'Escribe una competencia o deja el campo en blanco.'
+  return (
+    <div className="my-4">
+      <label htmlFor={id} className="block text-sm font-bold">Competencias declaradas</label>
+      <textarea id={id} rows={3} autoComplete="off" value={value} onChange={event => onChange(event.target.value)}
+        placeholder="Ej. Control de inventario, Excel, preparación de pedidos"
+        ref={node => { node?.setCustomValidity(error) }}
+        aria-invalid={Boolean(error)} aria-describedby={id + '-hint'}
+        className="mt-2 block w-full resize-y rounded-lg border border-slate-400 bg-white p-3 text-base text-slate-950 placeholder:text-slate-500 aria-invalid:border-red-700" />
+      <p id={id + '-hint'} className="mt-1 text-xs leading-5 text-slate-600">
+        Separa cada competencia con una coma o un salto de línea. {skills.length} de 15.
+      </p>
+      {error && <p role="alert" className="mt-1 text-sm text-red-800">{error}</p>}
+    </div>
+  )
+}
 
 export function MunicipalPlan({ register, busy, officeDay }: {
   register?: (code: string, plan: Plan) => void
@@ -18,6 +42,7 @@ export function MunicipalPlan({ register, busy, officeDay }: {
   const [situation, setSituation] = useState<Situation>('explore')
   const [role, setRole] = useState('')
   const [code, setCode] = useState('')
+  const [skillsText, setSkillsText] = useState('')
   const [today, setToday] = useState('')
   const [date, setDate] = useState('')
   const plan = situations[situation]
@@ -39,6 +64,7 @@ export function MunicipalPlan({ register, busy, officeDay }: {
   function clearPlan() {
     setRole('')
     setCode('')
+    setSkillsText('')
     setSituation('explore')
     resetDates()
     document.getElementById('municipal-role')?.focus()
@@ -125,12 +151,13 @@ export function MunicipalPlan({ register, busy, officeDay }: {
           {register ? (
             <form className="mt-5 border-t border-slate-300 pt-5 print:hidden" onSubmit={event => {
               event.preventDefault()
-              register(code, { role, date, situation, setting })
+              register(code, { role, date, situation, setting, skills: parseSkills(skillsText) })
             }}>
               <label className="block text-sm font-semibold">Código interno de la oficina
                 <input className="mt-2 block min-h-11 w-full rounded-lg border border-slate-400 bg-white px-3 uppercase" name="code" value={code} onChange={event => setCode(event.target.value)} placeholder="OM-107" maxLength={12} autoComplete="off" required />
               </label>
               <p className="my-2 text-xs text-slate-600">Usa de 2 a 5 letras, un guion y hasta 6 números. Omite nombres, RUT y teléfonos.</p>
+              <SkillsField value={skillsText} onChange={setSkillsText} />
               <Button type="submit" disabled={busy || !dateLabel} className="min-h-11 bg-teal-800 text-white hover:bg-teal-900">Registrar beneficiario</Button>
             </form>
           ) : <p className="mt-3 text-xs leading-5 text-slate-600 print:hidden">Esta ficha se prepara en esta pestaña. Guarda tu copia antes de salir. En un equipo compartido, pulsa «Nueva ficha» al terminar.</p>}

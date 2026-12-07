@@ -99,6 +99,11 @@ export const resources = {
   followup: { label: 'Ver un seguimiento en DTC', href: '/como-funciona#mis-conversaciones' },
 }
 
+export function validDate(day: string, today: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) && day >= today && Number.isFinite(Date.parse(day))
+    && new Date(day).toISOString().slice(0, 10) === day
+}
+
 export function localDate(date: Date, days = 0) {
   const day = new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
   return [day.getFullYear(), String(day.getMonth() + 1).padStart(2, '0'), String(day.getDate()).padStart(2, '0')].join('-')

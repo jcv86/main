@@ -8,11 +8,25 @@ import { settings, situations } from '@/lib/dtc/municipal-plan'
 
 const keys = <T extends object>(obj: T) => z.enum(Object.keys(obj) as [keyof T & string, ...(keyof T & string)[]])
 const code = z.string().trim().max(12)
+const skills = z.array(z.string().trim().min(1).max(60)).max(15)
+const role = z.string().trim().max(80)
 const changeSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('person'), code,
-    plan: z.object({ setting: keys(settings), situation: keys(situations), role: z.string().trim().max(80), date: z.iso.date() }),
+    plan: z.object({ setting: keys(settings), situation: keys(situations), role, skills: skills.optional(), date: z.iso.date() }),
   }),
+  z.object({ type: z.literal('profile'), code, role, skills }),
+  z.object({ type: z.literal('company'), name: z.string().trim().max(100), sector: z.string().trim().max(80) }),
+  z.object({
+    type: z.literal('vacancy'), companyId: z.uuid(), title: z.string().trim().max(80), skills: skills.min(1),
+    location: z.string().trim().max(100), deadline: z.iso.date(), capacity: z.number().int().min(1).max(500),
+  }),
+  z.object({ type: z.literal('refer'), id: z.uuid(), code, next: z.iso.date(), agreed: z.literal(true) }),
+  z.object({
+    type: z.literal('progress'), id: z.uuid(), code, next: z.string().max(10),
+    stage: z.enum(['applied', 'interview', 'hired', 'ended']),
+  }),
+  z.object({ type: z.literal('closeVacancy'), id: z.uuid() }),
   z.object({ type: z.literal('follow'), code, outcome: keys(milestones), next: z.string().max(10) }),
   z.object({ type: z.literal('workshop'), title: z.string().trim().max(80), date: z.iso.date(), capacity: z.number().int() }),
   z.object({ type: z.enum(['enroll', 'withdraw', 'attend', 'absent']), id: z.uuid(), code }),

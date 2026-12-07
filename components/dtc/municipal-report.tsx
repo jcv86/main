@@ -18,6 +18,12 @@ export function MunicipalReport({ report, name, today, demo }: {
       ['Con postulación', report.applied], ['Con entrevista realizada', report.interviews],
       ['Con contratación confirmada', report.hired], ['Contrataciones sobre personas registradas', percent(report.hired, report.people)],
     ]],
+    ['Empresas y vacantes', [
+      ['Empresas registradas', report.companies], ['Ofertas registradas', report.vacancies],
+      ['Ofertas abiertas', report.openVacancies], ['Puestos disponibles', report.positions],
+      ['Derivaciones', report.referrals], ['Personas derivadas', report.referredPeople],
+      ['Contrataciones vinculadas a vacantes', report.placements],
+    ]],
     ['Talleres', [
       ['Abiertos', report.scheduled], ['Finalizados', report.finished], ['Inscripciones', report.enrolled],
       ['Asistencias', report.attended], ['Participantes únicos', report.participants],
@@ -35,7 +41,7 @@ export function MunicipalReport({ report, name, today, demo }: {
           <Printer aria-hidden size={17} /> Imprimir o guardar PDF
         </button>
       </div>
-      <div className="mt-8 grid gap-7 lg:grid-cols-3 print:grid-cols-2">
+      <div className="mt-8 grid gap-7 md:grid-cols-2 print:grid-cols-2">
         {groups.map(([heading, rows]) => (
           <div key={heading} className="break-inside-avoid">
             <h3 className="border-b-2 border-teal-700 pb-3 font-bold">{heading}</h3>
@@ -49,6 +55,7 @@ export function MunicipalReport({ report, name, today, demo }: {
       </div>
       <p className="mt-7 max-w-3xl text-sm leading-6 text-slate-600">
         Cada persona cuenta una vez por hito, aunque lo repita. Las etapas pueden coincidir y solo incluyen resultados registrados.
+        Una derivación vincula una ficha con una oferta. Solo una contratación confirmada ocupa un puesto.
         La asistencia considera los talleres finalizados. Una persona que asiste a dos talleres suma dos asistencias y un participante único.
       </p>
     </section>

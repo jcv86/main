@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { CalendarDays, Search } from 'lucide-react'
 import { settings, situations } from '@/lib/dtc/municipal-plan'
-import { displayDay, dueDate, endsFollowUp, milestones, type Change, type Outcome, type Person } from '@/lib/dtc/municipal-office'
+import { compareProfile, parseSkills } from '@/lib/dtc/municipal-match'
+import { displayDay, dueDate, endsFollowUp, historyLabels, milestones, vacancyState, type Change, type Office, type Outcome, type Person } from '@/lib/dtc/municipal-office'
+import { SkillsField } from './municipal-plan'
 
 const filters = ['Todos', 'Vencidos', 'Para hoy', 'Próximos', 'Cerrados'] as const
 
@@ -42,17 +44,51 @@ function FollowUpForm({ person, today, commit }: {
   )
 }
 
-export function MunicipalPeople({ people, today, initialCode, commit, add }: {
-  people: Person[]; today: string; initialCode: string; commit: (change: Change) => Promise<boolean>; add: () => void
+type ProfileDraft = { role: string; skillsText: string }
+
+export function MunicipalPeople({ office, today, initialCode, commit, add, openVacancy }: {
+  office: Office; today: string; initialCode: string; commit: (change: Change) => Promise<boolean>; add: () => void
+  openVacancy: (id: string, code: string) => void
 }) {
+  const { people, companies = [], vacancies = [] } = office
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<typeof filters[number]>('Todos')
   const [selected, setSelected] = useState(initialCode)
+  const [drafts, setDrafts] = useState<Record<string, ProfileDraft>>({})
   const visible = people.filter(p =>
     (filter === 'Todos' || filter === bucket(p, today)) &&
     (p.code + ' ' + p.role).toLowerCase().includes(query.trim().toLowerCase())
   ).sort((a, b) => (dueDate(a) || 'Z').localeCompare(dueDate(b) || 'Z') || a.code.localeCompare(b.code))
   const current = visible.find(p => p.code === selected) ?? visible[0]
+  const draft = current && drafts[current.code]
+  const matches = current && dueDate(current) ? vacancies.filter(v => {
+    if (vacancyState(v, today) !== 'Abierta' || v.referrals.some(r => r.code === current.code)) return false
+    const comparison = compareProfile(current, v)
+    return comparison.goal || comparison.shared.length > 0
+  }) : []
+
+  function editProfile(profile: ProfileDraft) {
+    setDrafts(previous => ({ ...previous, [current.code]: profile }))
+  }
+
+  function discardProfile() {
+    setDrafts(previous => {
+      const remaining = { ...previous }
+      delete remaining[current.code]
+      return remaining
+    })
+  }
+
+  async function saveProfile() {
+    if (!draft) return
+    const role = draft.role.trim()
+    const saved = await commit({ type: 'profile', code: current.code, role, skills: parseSkills(draft.skillsText) })
+    if (saved) {
+      discardProfile()
+      setSelected(current.code)
+      if (!(current.code + ' ' + role).toLowerCase().includes(query.trim().toLowerCase())) setQuery('')
+    }
+  }
 
   async function record(change: Change) {
     const saved = await commit(change)
@@ -96,7 +132,8 @@ export function MunicipalPeople({ people, today, initialCode, commit, add }: {
                     }}>
                     <span className="min-w-0">
                       <strong className="block break-words text-sm">{p.code} · {p.role || 'Por definir'}</strong>
-                      <span className="mt-1 block text-xs text-slate-600">{last ? milestones[last.outcome] : 'Ficha registrada'}</span>
+                      <span className="mt-1 block text-xs text-slate-600">{last ? historyLabels[last.outcome] : 'Ficha registrada'}</span>
+                      {drafts[p.code] && <span className="mt-1 block text-xs font-semibold text-teal-800">Perfil en edición</span>}
                     </span>
                     <span className="shrink-0 text-right text-xs">
                       <span className="block font-semibold">{displayDay(due)}</span>
@@ -111,15 +148,56 @@ export function MunicipalPeople({ people, today, initialCode, commit, add }: {
         {current && <article id="detalle-ficha" className="min-w-0 scroll-mt-20 rounded-2xl bg-white p-5 text-slate-950 sm:p-6">
           <p className="text-sm font-semibold text-teal-800">{current.code} · {settings[current.setting].label}</p>
           <h3 className="mt-2 break-words text-xl font-bold">{current.role || 'Cargo por definir'}</h3>
+          {draft ? (
+            <form key={current.code} className="mt-4 rounded-xl bg-slate-50 p-3" onSubmit={event => {
+              event.preventDefault()
+              void saveProfile()
+            }}>
+              <label className="block text-sm font-bold">Cargo objetivo
+                <input value={draft.role} onChange={event => editProfile({ ...draft, role: event.target.value })}
+                  autoComplete="off" maxLength={80} placeholder="Ej. Auxiliar de bodega"
+                  className="mt-2 min-h-11 w-full rounded-lg border border-slate-400 bg-white px-3 text-base font-normal text-slate-950" />
+              </label>
+              <SkillsField value={draft.skillsText} onChange={skillsText => editProfile({ ...draft, skillsText })} />
+              <div className="flex flex-wrap items-center gap-3">
+                <button className="min-h-11 rounded-xl bg-teal-800 px-4 text-sm font-bold text-white hover:bg-teal-900">Guardar perfil</button>
+                <button type="button" onClick={discardProfile} className="min-h-11 px-1 text-sm font-semibold underline">Cancelar</button>
+              </div>
+            </form>
+          ) : (
+            <div className="mt-3">
+              <h4 className="text-sm font-bold">Competencias declaradas</h4>
+              {current.skills?.length ? (
+                <ul className="mt-2 flex flex-wrap gap-1.5">
+                  {current.skills.map(skill => <li key={skill} className="max-w-full break-words rounded-lg bg-teal-50 px-2 py-1 text-sm text-teal-900">{skill}</li>)}
+                </ul>
+              ) : <p className="mt-1 text-sm text-slate-600">Pendientes de registrar.</p>}
+              {dueDate(current) && <button type="button" className="min-h-11 text-sm font-bold text-teal-800 underline underline-offset-4"
+                onClick={() => editProfile({ role: current.role, skillsText: current.skills?.join(', ') ?? '' })}>Editar perfil</button>}
+            </div>
+          )}
+          {!draft && matches.length > 0 && <div className="mt-3 rounded-xl bg-slate-50 p-3">
+            <h4 className="text-sm font-bold">Vacantes con cargo o competencias en común</h4>
+            {matches.map(v => <button key={v.id} onClick={() => openVacancy(v.id, current.code)}
+              className="block min-h-11 max-w-full whitespace-normal break-words py-2 text-left text-sm font-semibold text-teal-800 underline underline-offset-4">
+              {v.title} · {companies.find(c => c.id === v.companyId)?.name}
+            </button>)}
+          </div>}
           <p className="mt-3 text-sm leading-6">{situations[current.situation].action}</p>
           <h4 className="mb-2 mt-5 flex items-center gap-2 font-bold"><CalendarDays size={17} aria-hidden /> Historial</h4>
           <ol className="max-h-56 space-y-2 overflow-auto text-sm text-slate-700">
             <li>{displayDay(current.created)} · Ficha registrada · Revisar el {displayDay(current.date)}</li>
-            {current.history.map((entry, i) => <li key={i}>
-              {displayDay(entry.day)} · {milestones[entry.outcome]}{entry.next && ' · Revisar el ' + displayDay(entry.next)}
+            {current.history.map(({ day, outcome, next, vacancy, vacancyId }, i) => <li key={i} className="break-words">
+              {displayDay(day)} · {historyLabels[outcome]}{next && ' · Revisar el ' + displayDay(next)}
+              {vacancy && (vacancyId ? (
+                <button type="button" className="block min-h-11 max-w-full whitespace-normal break-words text-left font-semibold text-teal-800 underline underline-offset-4"
+                  onClick={() => openVacancy(vacancyId, current.code)}>{vacancy}</button>
+              ) : <span className="block">{vacancy}</span>)}
             </li>)}
           </ol>
-          {dueDate(current) && <FollowUpForm key={current.code + ':' + current.history.length} person={current} today={today} commit={record} />}
+          {dueDate(current) && <div hidden={Boolean(draft)}>
+            <FollowUpForm key={current.code + ':' + current.history.length} person={current} today={today} commit={record} />
+          </div>}
         </article>}
       </div>
     </section>
