@@ -1,3 +1,4 @@
+import { changeInterventions, type Intervention, type InterventionChange } from './municipal-interventions'
 import { validDate, type settings, type situations } from './municipal-plan'
 import { assignCases, type TeamContext, type Transfer, type teamLoads } from './municipal-team'
 import { monthKey, type Goals, type ImpactMonth } from './municipal-impact'
@@ -38,6 +39,7 @@ export type Person = Plan & {
   history: FollowUp[]
   retention?: RetentionEntry[]
   portalUpdates?: PortalUpdate[]
+  interventions?: Intervention[]
   prevention?: PreventionReview[]
   ownerId?: string
   assignments?: { day: string; by: string; from?: string; to?: string }[]
@@ -54,6 +56,7 @@ export type Workshop = {
 export type Office = { goals?: Record<string, Goals>; people: Person[]; workshops: Workshop[]; companies?: Company[]; vacancies?: Vacancy[] }
 export type Change =
   | VacancyChange
+  | InterventionChange
   | PreventionChange
   | { type: 'reviewPortal'; code: string; id: string }
   | { type: 'goals'; month: string; goals: Goals }
@@ -85,6 +88,7 @@ export function endsFollowUp(outcome: Outcome) {
 
 // Apply one intent to a freshly loaded revision. Never accept a replacement roster from the client.
 export function applyChange(office: Office, change: Change, today: string, team?: TeamContext): Office | string {
+  if (change.type === 'intervene' || change.type === 'interventionResult') return changeInterventions(office, change, today, team)
   if (change.type === 'prevention') return reviewSignal(office, change, today, team)
   if (change.type === 'goals') {
     if (!team?.supervisor || !team.members.some(m => m.id === team.userId)) return 'Solo la jefatura puede establecer metas.'

@@ -1,5 +1,6 @@
 'use server'
 
+import { actionLabels } from '@/lib/dtc/municipal-interventions'
 import { z } from 'zod'
 import { createAdminClient } from '@/lib/supabase/server'
 import { readPanel } from '@/lib/dtc/municipal-access'
@@ -33,6 +34,8 @@ const changeSchema = z.discriminatedUnion('type', [
     type: z.literal('person'), code,
     plan: z.object({ setting: keys(settings), situation: keys(situations), role, skills: skills.optional(), date: z.iso.date() }),
   }),
+  z.strictObject({ type: z.literal('intervene'), code, signalId: z.string().min(1).max(120), action: keys(actionLabels) }),
+  z.strictObject({ type: z.literal('interventionResult'), code, id: z.uuid(), outcome: z.enum(['achieved', 'notAchieved', 'unknown']) }),
   z.object({ type: z.literal('prevention'), code, signalId: z.string().min(1).max(120),
     decision: z.enum(['reviewed', 'tomorrow', 'reopen']) }),
   z.object({ type: z.literal('reviewPortal'), code, id: z.uuid() }),

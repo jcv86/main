@@ -5,6 +5,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, CalendarDays, Users, Briefcase, GraduationCap } from 'lucide-react'
 import { applyChange, chileDay, displayDay, dueDate, summarize, type Change, type PanelData } from '@/lib/dtc/municipal-office'
 import { impactMonths } from '@/lib/dtc/municipal-impact'
+import { interventionCandidates } from '@/lib/dtc/municipal-interventions'
+import { interventionEngine } from '@/lib/dtc/municipal-intervention-engine'
+import { MunicipalInterventions } from './municipal-interventions'
+import { MunicipalInterventionReport } from './municipal-intervention-report'
 import { MunicipalPrevention } from './municipal-prevention'
 import { ReferenceCoverage, ReferenceEstimate } from './municipal-reference'
 import { referenceGroups } from '@/lib/dtc/municipal-reference'
@@ -27,17 +31,17 @@ import { MunicipalReport } from './municipal-report'
 import { MunicipalCompanies } from './municipal-companies'
 import { MunicipalVacancy } from './municipal-vacancy'
 
-const views = { agenda: 'Mi jornada', prevention: 'Prevención', people: 'Beneficiarios', team: 'Equipo y carteras', companies: 'Empresas y vacantes', workshops: 'Talleres', impact: 'Impacto', report: 'Informe para dirección' }
+const views = { agenda: 'Mi jornada', prevention: 'Prevención', interventions: 'Intervenciones', people: 'Beneficiarios', team: 'Equipo y carteras', companies: 'Empresas y vacantes', workshops: 'Talleres', impact: 'Impacto', report: 'Informe para dirección' }
 type View = keyof typeof views | 'add'
 type Save = (
   version: { officeId: string; userId: string; revision: number }, change: Change
 ) => Promise<{ data: PanelData } | { error: string; reload?: boolean }>
 
-export function MunicipalPanel({ initial, saveAction, showCompanies = false, showCopilot = false, showTeam = false, showImpact = false, showPortal = false, showPrevention = false }: { initial: PanelData; showPrevention?: boolean; showPortal?: boolean; saveAction?: Save; showCompanies?: boolean; showCopilot?: boolean; showTeam?: boolean; showImpact?: boolean }) {
+export function MunicipalPanel({ initial, saveAction, showCompanies = false, showCopilot = false, showTeam = false, showImpact = false, showPortal = false, showInterventions = false, showPrevention = false }: { initial: PanelData; showInterventions?: boolean; showPrevention?: boolean; showPortal?: boolean; saveAction?: Save; showCompanies?: boolean; showCopilot?: boolean; showTeam?: boolean; showImpact?: boolean }) {
   const demo = !saveAction
   const [data, setData] = useState(initial)
   const [portalOpen, setPortalOpen] = useState(showPortal)
-  const [view, setView] = useState<View>(initial.role === 'director' || showImpact ? 'impact' : showPrevention ? 'prevention' : showTeam ? 'team' : showCompanies || showCopilot ? 'companies' : 'agenda')
+  const [view, setView] = useState<View>(initial.role === 'director' || showImpact ? 'impact' : showInterventions ? 'interventions' : showPrevention ? 'prevention' : showTeam ? 'team' : showCompanies || showCopilot ? 'companies' : 'agenda')
   const months = useMemo(() => {
     if (view !== 'impact') return []
     return data.role === 'director' ? data.impact : impactMonths(data.office, data.today, true)
@@ -51,9 +55,16 @@ export function MunicipalPanel({ initial, saveAction, showCompanies = false, sho
   }, [data, portfolio])
   const signals = useMemo(() => scoped && (view === 'agenda' || view === 'prevention')
     ? pendingSignals(scoped, data.today) : [], [scoped, data.today, view])
+  const [followUp, setFollowUp] = useState(false)
+  const engine = useMemo(() => data.role === 'staff' && view === 'interventions'
+    ? interventionEngine(data.office, data.today) : null, [data, view])
+  const candidates = useMemo(() => scoped && view === 'interventions'
+    ? interventionCandidates(scoped, data.today) : [], [scoped, data.today, view])
+  const dueResults = useMemo(() => view === 'agenda' && scoped ? scoped.people.reduce((n, p) =>
+    n + (p.interventions ?? []).filter(row => !row.result && row.due < data.today).length, 0) : 0, [scoped, data.today, view])
   const groups = useMemo(() => scoped && view === 'prevention'
     ? referenceGroups(scoped, data.today) : null, [scoped, data.today, view])
-  const [fromPrevention, setFromPrevention] = useState<PreventionSignal>()
+  const [fromPrevention, setFromPrevention] = useState<PreventionSignal & { source: 'prevention' | 'interventions' }>()
   const [demoReads, setDemoReads] = useState<Record<string, string[]>>({})
   const remember = (key: string, ids: string[]) => setDemoReads(previous => ({
     ...previous, [key]: [...new Set([...(previous[key] ?? []), ...ids])],
@@ -75,12 +86,12 @@ export function MunicipalPanel({ initial, saveAction, showCompanies = false, sho
     ? { audience: 'staff', scope: data.officeId, userId: data.userId, revision: data.revision } : null, result => {
     if (result.status !== 'staff' || !result.panel || data.role !== 'staff' || result.panel.revision <= data.revision) return
     // Do not replace a form the advisor may be editing.
-    if ((view === 'agenda' || view === 'prevention') && !saving.current && !notice?.reload) setData(result.panel)
+    if ((view === 'agenda' || view === 'prevention' || view === 'interventions') && !saving.current && !notice?.reload) setData(result.panel)
     else setNewRevision(result.panel.revision)
   })
   // Roll an open agenda over at midnight in Santiago, including after a sleeping tab resumes.
   useEffect(() => {
-    if ((view !== 'agenda' && view !== 'impact' && view !== 'prevention') || data.role !== 'staff') return
+    if ((view !== 'agenda' && view !== 'impact' && view !== 'prevention' && view !== 'interventions') || data.role !== 'staff') return
     function updateDay() {
       if (document.hidden) return
       const day = chileDay()
@@ -107,6 +118,7 @@ export function MunicipalPanel({ initial, saveAction, showCompanies = false, sho
 
   function navigate(next: View, code = '', id = '', item?: AgendaItem) {
     if (next === 'people' && code && !scoped?.people.some(p => p.code === code)) setPortfolio('')
+    setFollowUp(false)
     setFromPrevention(undefined)
     setOrigin(item)
     setNewCode(code)
@@ -121,7 +133,7 @@ export function MunicipalPanel({ initial, saveAction, showCompanies = false, sho
     if (signal.destination === 'workshop') navigate('workshops')
     else if (signal.destination === 'vacancy') navigate('companies', signal.code, signal.vacancyId)
     else navigate('people', signal.code)
-    setFromPrevention(signal)
+    setFromPrevention({ ...signal, source: view === 'interventions' ? 'interventions' : 'prevention' })
     if (signal.destination !== 'workshop') {
       const target = signal.destination === 'portal' ? 'portal-avisos' :
         signal.destination === 'vacancy' ? 'vacancy-person' : 'detalle-ficha'
@@ -173,7 +185,7 @@ export function MunicipalPanel({ initial, saveAction, showCompanies = false, sho
         setView('people')
         window.scrollTo(0, 0)
       }
-      if (change.type === 'prevention') return true
+      if (change.type === 'prevention' || change.type === 'intervene' || change.type === 'interventionResult') return true
       const message = change.type === 'goals' ? 'Metas mensuales guardadas' :
         change.type === 'reviewPortal' ? 'Aviso marcado como revisado' :
         change.type === 'retention' ? 'Control de ' + change.checkpoint + ' días registrado' :
@@ -318,15 +330,15 @@ export function MunicipalPanel({ initial, saveAction, showCompanies = false, sho
         </div>}
         {data.role === 'staff' && view !== 'report' && view !== 'impact' && (
           <fieldset disabled={busy || notice?.reload} aria-busy={busy} className="min-w-0">
-            {fromPrevention && <button onClick={() => navigate('prevention')} className="mb-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-teal-300 print:hidden">
-              <ArrowLeft size={16} aria-hidden /> Volver a prevención
+            {fromPrevention && <button onClick={() => navigate(fromPrevention.source)} className="mb-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-teal-300 print:hidden">
+              <ArrowLeft size={16} aria-hidden /> Volver a {fromPrevention.source === 'interventions' ? 'intervenciones' : 'prevención'}
             </button>}
             {origin && <button onClick={() => navigate('agenda')} className="mb-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-teal-300 print:hidden">
               <ArrowLeft size={16} aria-hidden /> Volver a mi jornada
             </button>}
             {view === 'team' && <div className="print:hidden"><MunicipalTeam key={data.userId} office={data.office} today={today}
               team={data.team} commit={commit} openPerson={code => navigate('people', code)} /></div>}
-            {(view === 'people' || view === 'agenda' || view === 'prevention') && <div className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm print:hidden">
+            {(view === 'people' || view === 'agenda' || view === 'prevention' || view === 'interventions') && <div className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm print:hidden">
               <label className="flex max-w-full flex-wrap items-center gap-2 font-semibold">Cartera
                 <select className="min-h-11 max-w-full rounded-xl border border-white/25 bg-[#131d35] px-3" value={portfolio}
                   onChange={event => { setPortfolio(event.target.value); setNewCode(''); setAgendaFilter(allAgenda) }}>
@@ -338,7 +350,18 @@ export function MunicipalPanel({ initial, saveAction, showCompanies = false, sho
               </label>
               <p className="text-slate-300">{openCount} {openCount === 1 ? 'ficha abierta' : 'fichas abiertas'}{view === 'agenda' && ' · Vacantes y talleres compartidos'}</p>
             </div>}
+            {view === 'interventions' && engine && <div className="print:hidden">
+              <MunicipalInterventions key={portfolio} office={scoped!} team={data.team} today={today} signals={candidates}
+                engine={engine} followUp={followUp} open={openSignal} commit={commit} demo={demo}
+                analytics={<MunicipalInterventionReport engine={engine} demo={demo} />} />
+            </div>}
+            {dueResults > 0 && <button type="button" onClick={() => { navigate('interventions'); setFollowUp(true) }}
+              className="mb-4 flex min-h-12 w-full flex-wrap justify-between gap-2 rounded-xl border border-amber-300/30 bg-amber-300/10 px-4 py-3 text-left text-sm font-semibold text-amber-100 print:hidden">
+              <span>Intervenciones · {dueResults} {dueResults === 1 ? 'resultado pendiente' : 'resultados pendientes'} tras 7 días</span>
+              <span className="underline underline-offset-4">Revisar resultados</span>
+            </button>}
             {view === 'prevention' && groups && <div className="print:hidden">
+              <button type="button" onClick={() => navigate('interventions')} className="mb-3 min-h-11 text-sm font-semibold text-teal-300 underline underline-offset-4">Comparar acciones y registrar intervenciones</button>
               <MunicipalPrevention key={portfolio} office={scoped!} team={data.team} today={today}
                 signals={signals} open={openSignal} commit={commit}
                 metrics={<ReferenceCoverage groups={groups} demo={demo} />}

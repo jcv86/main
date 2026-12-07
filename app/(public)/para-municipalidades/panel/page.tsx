@@ -7,6 +7,8 @@ export const metadata = { title: 'Demostración del panel municipal', robots: { 
 
 export default async function OfficeExample({ searchParams }: { searchParams: Promise<{ vista?: string }> }) {
   const { vista } = await searchParams
+  const interventions = vista === 'intervenciones'
+  const preventive = vista === 'prevencion' || interventions
   const today = chileDay()
   const day = (offset: number) => new Date(Date.parse(today) + offset * 86400000).toISOString().slice(0, 10)
   const members = [
@@ -28,9 +30,9 @@ export default async function OfficeExample({ searchParams }: { searchParams: Pr
     { code: 'OM-106', role: 'Operación de maquinaria', situation: 'apply', setting: 'individual', created: day(-6), date: day(-2),
       history: [{ day: day(-2), outcome: 'missed', next: day(1) }] },
   ]
-  if (vista === 'portal' || vista === 'prevencion') {
+  if (vista === 'portal' || preventive) {
     people[0].history.push({
-      day: today, outcome: 'planned', next: day(vista === 'prevencion' ? 2 : 4), vacancyId: 'bodega', vacancy: 'Bodegas Horizonte · Auxiliar de bodega',
+      day: today, outcome: 'planned', next: day(preventive ? 2 : 4), vacancyId: 'bodega', vacancy: 'Bodegas Horizonte · Auxiliar de bodega',
       agreement: {
         skill: 'Excel',
         practice: 'Crea una planilla con cinco productos, sus entradas y salidas. Calcula el stock final de cada uno.',
@@ -39,8 +41,31 @@ export default async function OfficeExample({ searchParams }: { searchParams: Pr
       },
     })
   }
+  if (preventive) people[5].history.push({ day: today, outcome: 'missed', next: day(1) })
+  if (interventions) {
+    people[4].history.unshift({ day: day(-9), outcome: 'support', next: day(-8) })
+    people[4].interventions = [{ id: 'a0000000-0000-4000-8000-000000000105', by: members[1].id,
+      day: day(-8), due: day(-1), signalId: 'example-support', need: 'support', action: 'barrier' }]
+    // Separate fictional cases for each alternative, with two unresolved outcomes per group.
+    for (let i = 0; i < 70; i++) {
+      const past = (delta: number) => day(-190 + Math.floor(i / 2) + delta)
+      const by = members[i % members.length].id
+      const index = Math.floor(i / 2)
+      const outcome = index >= 33 ? 'unknown' : index < (i % 2 ? 28 : 11) ? 'achieved' : 'notAchieved'
+      const history: Person['history'] = [
+        { day: past(1), outcome: 'missed', next: past(3) },
+        { day: past(3), outcome: 'missed', next: past(5) },
+      ]
+      if (outcome !== 'unknown') history.push({ day: past(5), outcome: outcome === 'achieved' ? 'contacted' : 'missed', next: past(15) })
+      history.push({ day: past(15), outcome: 'closed', next: '' })
+      people.push({ code: 'DEMO-' + (400 + i), ownerId: by, role: 'Caso histórico ficticio', history,
+        situation: 'followup', setting: 'individual', created: past(0), date: past(1),
+        interventions: [{ id: 'b0000000-0000-4000-8000-' + String(i).padStart(12, '0'), signalId: 'example-' + i,
+          day: past(4), due: past(11), by, need: 'contact', action: i % 2 ? 'channel' : 'timing',
+          result: { day: past(12), by, outcome } }] })
+    }
+  }
   if (vista === 'prevencion') {
-    people[5].history.push({ day: today, outcome: 'missed', next: day(1) })
     // Only this demo has a historical sample. Closed cases never enter the action list.
     for (let i = 0; i < 36; i++) {
       const past = (delta: number) => day(-250 + i + delta)
@@ -116,6 +141,6 @@ export default async function OfficeExample({ searchParams }: { searchParams: Pr
     { id: 'interview', title: 'Práctica de entrevistas', date: today, capacity: 4, status: 'open',
       enrolled: ['OM-101', 'OM-102'], present: [] },
   ] }
-  return <MunicipalPanel showPrevention={vista === 'prevencion'} showPortal={vista === 'portal'} showImpact={vista === 'impacto'} showTeam={vista === 'equipo'} showCopilot={vista === 'copiloto'} showCompanies={vista === 'vacantes'} initial={{ role: 'staff', name: 'Oficina de ejemplo', office, today,
+  return <MunicipalPanel showInterventions={interventions} showPrevention={vista === 'prevencion'} showPortal={vista === 'portal'} showImpact={vista === 'impacto'} showTeam={vista === 'equipo'} showCopilot={vista === 'copiloto'} showCompanies={vista === 'vacantes'} initial={{ role: 'staff', name: 'Oficina de ejemplo', office, today,
     team: { members, userId: 'example', supervisor: true }, report: summarize(office, today), revision: 0, officeId: 'example', userId: 'example' }} />
 }

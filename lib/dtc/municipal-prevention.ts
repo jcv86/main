@@ -1,3 +1,4 @@
+import type { InterventionNeed } from './municipal-interventions'
 import { agendaDays, buildAgenda } from './municipal-agenda'
 import { compareProfile } from './municipal-match'
 import { displayDay, dueDate, type Office, type Person } from './municipal-office'
@@ -7,6 +8,7 @@ export type PreventionKind = 'contact' | 'commitment' | 'opportunity'
 export type PreventionSignal = {
   id: string
   code: string
+  need: InterventionNeed
   kind: PreventionKind
   priority: 'today' | 'soon' | 'watch'
   due: string
@@ -18,7 +20,7 @@ export type PreventionSignal = {
   workshopId?: string
 }
 
-type Candidate = Omit<PreventionSignal, 'id' | 'priority'>
+type Candidate = Omit<PreventionSignal, 'id' | 'priority' | 'need'>
 const priorityOrder = { today: 0, soon: 1, watch: 2 }
 
 // Acknowledgments belong to the evidence and urgency, not to the render date or UI wording.
@@ -57,7 +59,9 @@ export function preventionSignals(office: Office, today: string): PreventionSign
   function offer(candidate: Candidate, evidence: unknown[], immediate = false) {
     const priority = immediate || candidate.due <= today ? 'today' : candidate.due <= soon ? 'soon' : 'watch'
     const key = candidate.code + ':' + candidate.kind
-    const signal: PreventionSignal = { ...candidate, priority, id: signalId(candidate, priority, evidence) }
+    const need = candidate.workshopId ? 'training' : candidate.vacancyId ? 'vacancy'
+      : candidate.destination === 'portal' || candidate.kind === 'opportunity' ? 'support' : candidate.kind
+    const signal: PreventionSignal = { ...candidate, need, priority, id: signalId(candidate, priority, evidence) }
     const prior = chosen.get(key)
     if (!prior || compare(signal, prior) < 0) chosen.set(key, signal)
   }
