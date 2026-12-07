@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { Mail, Phone, MapPin, Send, Check, AlertCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -41,6 +41,15 @@ export default function ContactPage() {
     message: "",
   })
   const [errorMessage, setErrorMessage] = useState("")
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("piloto") !== "municipal") return
+    setFormData(current => ({
+      ...current,
+      subject: current.subject || "Piloto municipal de orientación laboral",
+      message: current.message || "Hola, nos interesa probar la ficha de orientación laboral con nuestro equipo municipal. Queremos conversar sobre el grupo participante, la modalidad y el seguimiento.",
+    }))
+  }, [])
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target
@@ -133,7 +142,7 @@ export default function ContactPage() {
           </div>
 
           <div className="md:col-span-2">
-            <form onSubmit={handleSubmit} className="space-y-6 rounded-xl border border-purple/10 bg-purple/5 p-8">
+            <form id="formulario" onSubmit={handleSubmit} className="space-y-6 rounded-xl border border-purple/10 bg-purple/5 p-8">
               {formState === "success" && (
                 <div className="flex items-center gap-3 rounded-lg border border-green/30 bg-green/10 p-4">
                   <Check className="h-5 w-5 text-green" aria-hidden />
