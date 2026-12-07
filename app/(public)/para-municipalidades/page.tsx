@@ -22,7 +22,7 @@ export default function MunicipalitiesPage() {
         <header className="mb-9 print:hidden">
           <nav className="flex flex-wrap items-center justify-between gap-3 text-sm font-semibold">
             <Link href="/" className="inline-flex min-h-11 items-center">← Despega Tu Carrera</Link>
-            <a href="#piloto" className="inline-flex min-h-11 items-center gap-2 text-teal-300">Evaluar un piloto <ArrowRight className="h-4 w-4" aria-hidden /></a>
+            <Link href="/municipal" className="inline-flex min-h-11 items-center gap-2 text-teal-300">Ingreso de funcionarios <ArrowRight className="h-4 w-4" aria-hidden /></Link>
           </nav>
           <p className="mb-3 mt-10 text-sm font-semibold uppercase tracking-widest text-teal-300">Municipalidades y OMIL</p>
           <h1 className="max-w-4xl text-balance text-4xl font-extrabold tracking-tight sm:text-5xl lg:text-6xl">
@@ -32,6 +32,9 @@ export default function MunicipalitiesPage() {
             Úsala por tu cuenta o junto al equipo de la Oficina Municipal de Información Laboral (OMIL).
             Elige tu situación, acuerda cuándo revisar el avance y llévate una copia.
           </p>
+          <Link href="/para-municipalidades/panel" className="mt-4 inline-flex min-h-11 items-center gap-2 font-semibold text-teal-300">
+            Probar el panel municipal <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
         </header>
         <MunicipalPlan />
         <section id="piloto" aria-labelledby="pilot-title" className="mt-16 scroll-mt-8 border-t border-white/15 py-12 print:hidden">
@@ -53,7 +56,7 @@ export default function MunicipalitiesPage() {
               Consultar por un piloto municipal <ArrowRight className="h-4 w-4" aria-hidden />
               <span className="sr-only"> (abre otra pestaña)</span>
             </Link>
-            <Link href="/como-funciona#ejemplo-de-recorrido" className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-300 underline underline-offset-4">Explorar el recorrido personal en DTC</Link>
+            <Link href="/para-municipalidades/panel" className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-300 underline underline-offset-4">Ver seguimiento, talleres e informe</Link>
           </div>
         </section>
       </div>

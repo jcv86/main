@@ -17,7 +17,7 @@ export default function Footer() {
     setLastUpdate(new Date().toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric' }))
   }, [])
 
-  if (pathname === '/despega' || pathname?.startsWith('/despega/')) return null
+  if (pathname === '/despega' || pathname?.startsWith('/despega/') || pathname === '/municipal' || pathname === '/para-municipalidades/panel') return null
 
   // Contact information
   const contactEmail = 'info@despegatucarrera.com'

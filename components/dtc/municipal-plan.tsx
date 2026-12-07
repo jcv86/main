@@ -4,34 +4,41 @@ import { useEffect, useState } from 'react'
 import { ArrowUpRight, CalendarDays, Check, Printer, RotateCcw } from 'lucide-react'
 import { localDate, resources, rolePrompt, settings, situations } from '@/lib/dtc/municipal-plan'
 import { Button } from '@/components/ui/button'
+import type { Plan } from '@/lib/dtc/municipal-office'
 
 type Setting = keyof typeof settings
 type Situation = keyof typeof situations
 
-export function MunicipalPlan() {
+export function MunicipalPlan({ register, busy, officeDay }: {
+  register?: (code: string, plan: Plan) => void
+  busy?: boolean
+  officeDay?: string
+} = {}) {
   const [setting, setSetting] = useState<Setting>('individual')
   const [situation, setSituation] = useState<Situation>('explore')
   const [role, setRole] = useState('')
+  const [code, setCode] = useState('')
   const [today, setToday] = useState('')
   const [date, setDate] = useState('')
   const plan = situations[situation]
   const resource = resources[plan.resource]
 
   function resetDates() {
-    const now = new Date()
+    const now = officeDay ? new Date(officeDay + 'T12:00:00') : new Date()
     setToday(localDate(now))
     setDate(localDate(now, 7))
   }
 
   useEffect(() => {
     resetDates()
-    const refresh = () => setToday(localDate(new Date()))
+    const refresh = () => setToday(officeDay || localDate(new Date()))
     window.addEventListener('focus', refresh)
     return () => window.removeEventListener('focus', refresh)
-  }, [])
+  }, [officeDay])
 
   function clearPlan() {
     setRole('')
+    setCode('')
     setSituation('explore')
     resetDates()
     document.getElementById('municipal-role')?.focus()
@@ -111,11 +118,22 @@ export function MunicipalPlan() {
                 <Printer className="mr-2 h-4 w-4" aria-hidden /> Imprimir o guardar PDF
               </Button>
               <button type="button" onClick={clearPlan} className="inline-flex min-h-11 items-center gap-2 px-2 text-sm font-semibold text-slate-700">
-                <RotateCcw className="h-4 w-4" aria-hidden /> Nueva ficha
+                <RotateCcw className="h-4 w-4" aria-hidden /> {register ? 'Limpiar ficha' : 'Nueva ficha'}
               </button>
             </div>
           </form>
-          <p className="mt-3 text-xs leading-5 text-slate-600 print:hidden">Esta ficha se prepara en esta pestaña. Guarda tu copia antes de salir. En un equipo compartido, pulsa «Nueva ficha» al terminar.</p>
+          {register ? (
+            <form className="mt-5 border-t border-slate-300 pt-5 print:hidden" onSubmit={event => {
+              event.preventDefault()
+              register(code, { role, date, situation, setting })
+            }}>
+              <label className="block text-sm font-semibold">Código interno de la oficina
+                <input className="mt-2 block min-h-11 w-full rounded-lg border border-slate-400 bg-white px-3 uppercase" name="code" value={code} onChange={event => setCode(event.target.value)} placeholder="OM-107" maxLength={12} autoComplete="off" required />
+              </label>
+              <p className="my-2 text-xs text-slate-600">Usa de 2 a 5 letras, un guion y hasta 6 números. Omite nombres, RUT y teléfonos.</p>
+              <Button type="submit" disabled={busy || !dateLabel} className="min-h-11 bg-teal-800 text-white hover:bg-teal-900">Registrar beneficiario</Button>
+            </form>
+          ) : <p className="mt-3 text-xs leading-5 text-slate-600 print:hidden">Esta ficha se prepara en esta pestaña. Guarda tu copia antes de salir. En un equipo compartido, pulsa «Nueva ficha» al terminar.</p>}
         </article>
       </div>
     </section>
