@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRef, useState } from 'react'
-import { ArrowLeft, CalendarDays, Users, BriefcaseBusiness, GraduationCap } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Users, Briefcase, GraduationCap } from 'lucide-react'
 import { applyChange, displayDay, summarize, type Change, type PanelData } from '@/lib/dtc/municipal-office'
 import { MunicipalPlan } from './municipal-plan'
 import { MunicipalPeople } from './municipal-people'
@@ -26,7 +26,7 @@ export function MunicipalPanel({ initial, saveAction }: { initial: PanelData; sa
   const stats = [
     { label: 'Personas', number: report.people, detail: report.open + ' con seguimiento abierto', icon: Users },
     { label: 'Para revisar', number: report.overdue + report.due, detail: report.overdue + ' vencidos · ' + report.due + ' para hoy', icon: CalendarDays },
-    { label: 'Con entrevista', number: report.interviews, detail: report.hired + ' con contratación confirmada', icon: BriefcaseBusiness },
+    { label: 'Con entrevista', number: report.interviews, detail: report.hired + ' con contratación confirmada', icon: Briefcase },
     { label: 'Talleres abiertos', number: report.scheduled, detail: report.finished + ' finalizados', icon: GraduationCap },
   ]
 
