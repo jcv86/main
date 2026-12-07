@@ -5,6 +5,7 @@ import { displayDay, dueDate, historyLabels, type Change, type Office, type Pers
 import { remaining, transitions, vacancyState, type Referral, type Stage, type Vacancy } from '@/lib/dtc/municipal-vacancies'
 
 import { MunicipalCopilot } from './municipal-copilot'
+import { HireDateField } from './municipal-retention'
 
 type Commit = (change: Change) => Promise<boolean>
 type Result = Exclude<Stage, 'referred'>
@@ -16,7 +17,9 @@ function ReferralForm({ person, vacancy, referral, today, commit }: {
 }) {
   const [stage, setStage] = useState<Result | ''>('')
   const next = dueDate(person)
-  if (!next) return <p className="mt-4 text-sm font-semibold">Ficha cerrada</p>
+  if (!next) return <p className="mt-4 text-sm font-semibold">
+    {referral?.stage === 'hired' ? 'Abre la ficha para consultar la permanencia en este empleo.' : 'Ficha cerrada'}
+  </p>
   const options = referral && transitions[referral.stage].filter(s => s === 'ended' || remaining(vacancy) > 0)
   if (options && !options.length) return null
   const hiring = stage === 'hired'
@@ -28,7 +31,8 @@ function ReferralForm({ person, vacancy, referral, today, commit }: {
       if (!referral) {
         await commit({ type: 'refer', ...common, agreed: values.has('agreed') })
       } else if (stage) {
-        await commit({ type: 'progress', ...common, stage })
+        const start = hiring ? { hireDate: String(values.get('hireDate')) } : {}
+        await commit({ type: 'progress', ...common, stage, ...start })
       }
     }}>
       {options ? (
@@ -47,9 +51,10 @@ function ReferralForm({ person, vacancy, referral, today, commit }: {
           </label>
         </>
       )}
+      {hiring && <HireDateField person={person} earliest={referral?.day} today={today} />}
       {hiring ? <label className="flex items-start gap-3 leading-6">
         <input type="checkbox" required className="mt-0.5 h-5 w-5 shrink-0 accent-teal-700" />
-        Confirmo la contratación de {person.code}. Ocupará un puesto y cerrará su ficha de seguimiento.
+        Confirmo la contratación de {person.code}. Se ocupará un puesto y se iniciará el seguimiento de permanencia en su ficha.
       </label> : <label className="block font-semibold">Próximo seguimiento de {person.code}
         <input type="date" name="next" required min={today} defaultValue={next >= today ? next : ''} className={field} />
         <span className="mt-2 block text-xs font-normal leading-5 text-slate-600">

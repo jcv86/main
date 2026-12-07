@@ -1,9 +1,10 @@
 import { displayDay, dueDate, type Office, type Person } from './municipal-office'
+import { retentionStatus, type Checkpoint } from './municipal-retention'
 import { situations } from './municipal-plan'
 import { trainingOpportunities } from './municipal-training-agenda'
 import { remaining, vacancyState } from './municipal-vacancies'
 
-export type AgendaKind = 'follow' | 'vacancy' | 'workshop' | 'training'
+export type AgendaKind = 'retention' | 'follow' | 'vacancy' | 'workshop' | 'training'
 export type AgendaItem = {
   kind: AgendaKind
   date: string
@@ -11,6 +12,7 @@ export type AgendaItem = {
   detail: string
   code?: string
   vacancyId?: string
+  checkpoint?: Checkpoint
   skill?: string
   workshopId?: string
 }
@@ -35,7 +37,7 @@ function nextAction(person: Person) {
   }
 }
 
-const priority: Record<AgendaKind, number> = { vacancy: 0, follow: 1, workshop: 2, training: 3 }
+const priority: Record<AgendaKind, number> = { vacancy: 0, follow: 1, retention: 2, workshop: 3, training: 4 }
 
 export function buildAgenda(office: Office, today: string): AgendaItem[] {
   const through = agendaDays(today)[6]
@@ -45,7 +47,20 @@ export function buildAgenda(office: Office, today: string): AgendaItem[] {
   const workshops = new Map(office.workshops.map(w => [w.id, w]))
   for (const person of office.people) {
     const date = dueDate(person)
-    if (!date || date > through) continue
+    if (!date) {
+      for (const check of retentionStatus(person, today)) {
+        if (check.status === 'ended') break
+        const due = check.retry || check.date
+        if (check.status === 'retained' || due > through) continue
+        items.push({
+          kind: 'retention', date: due, code: person.code, checkpoint: check.checkpoint,
+          title: person.code + ' · Control de ' + check.checkpoint + ' días',
+          detail: (check.retry ? 'Reintentar el contacto. ' : '') + 'Verificar si seguía en el mismo empleo el ' + displayDay(check.date) + '.',
+        })
+      }
+      continue
+    }
+    if (date > through) continue
     const last = person.history.at(-1)
     const vacancy = last?.vacancyId ? vacancies.get(last.vacancyId) : undefined
     const referral = vacancy?.referrals.find(r => r.code === person.code)

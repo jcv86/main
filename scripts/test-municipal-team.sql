@@ -18,7 +18,7 @@ declare
   f uuid := 'aaaaaaaa-0000-4000-8000-000000000004';
   b uuid := 'aaaaaaaa-0000-4000-8000-000000000005';
   o uuid := 'bbbbbbbb-0000-4000-8000-000000000001';
-  r jsonb := '{"people":[{"code":"OM-101","date":"2026-12-08","history":[]},{"code":"OM-102","date":"2026-12-08","history":[{"outcome":"closed","next":""}]}],"workshops":[]}';
+  r jsonb := '{"people":[{"code":"OM-101","date":"2026-12-08","history":[]},{"code":"OM-102","date":"2026-12-08","history":[{"outcome":"hired","day":"2026-10-05","hireDate":"2026-10-01","next":""}]}],"workshops":[]}';
   claimed jsonb := jsonb_set(r,'{people,0,ownerId}',to_jsonb(a));
   moved jsonb := jsonb_set(r,'{people,0,ownerId}',to_jsonb(b));
 begin
@@ -33,6 +33,12 @@ begin
   if public.save_municipal_revision(s,o,2,jsonb_set(moved,'{people,0,ownerId}',to_jsonb(d))) then raise exception 'director recipient'; end if;
   if not public.save_municipal_revision(s,o,2,moved) then raise exception 'valid transfer'; end if;
   if not public.save_municipal_revision(s,o,3,r) then raise exception 'release'; end if;
+  r := jsonb_set(r, '{goals}', '{"2026-12":{"hires":3,"participants":8,"interviews":6}}');
+  if public.save_municipal_revision(a,o,4,r) then raise exception 'staff changed goals'; end if;
+  if not public.save_municipal_revision(s,o,4,r) then raise exception 'supervisor goal edit'; end if;
+  if public.save_municipal_revision(a,o,5,r - 'goals') then raise exception 'staff removed goals'; end if;
+  r := jsonb_set(r,'{people,1,retention}', '[{"checkpoint":30,"result":"retained","day":"2026-10-31"}]');
+  if not public.save_municipal_revision(a,o,5,r) then raise exception 'staff retention'; end if;
   if has_function_privilege('authenticated','public.save_municipal_revision(uuid,uuid,integer,jsonb)','execute')
     or has_function_privilege('anon','public.save_municipal_revision(uuid,uuid,integer,jsonb)','execute')
     then raise exception 'public write'; end if;

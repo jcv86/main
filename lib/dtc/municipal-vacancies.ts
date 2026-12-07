@@ -24,7 +24,7 @@ export type VacancyChange =
   | ({ type: 'vacancy' } & Omit<Vacancy, 'id' | 'status' | 'referrals'>)
   | { type: 'closeVacancy'; id: string }
   | { type: 'refer'; id: string; code: string; next: string; agreed: boolean }
-  | { type: 'progress'; id: string; code: string; next: string; stage: Exclude<Stage, 'referred'> }
+  | { type: 'progress'; id: string; code: string; next: string; stage: Exclude<Stage, 'referred'>; hireDate?: string }
 
 export const transitions: Record<Stage, Exclude<Stage, 'referred'>[]> = {
   referred: ['applied', 'interview', 'hired', 'ended'],
@@ -105,12 +105,15 @@ export function changeVacancies(office: Office, change: VacancyChange, today: st
     if (!prior || !transitions[prior.stage].includes(change.stage)) return 'Revisa el último resultado de esta derivación.'
     if (remaining(vacancy) <= 0 && stage !== 'ended') return 'Ya se cubrieron todos los puestos.'
   }
+  const hireDate = change.type === 'progress' ? change.hireDate : undefined
+  if (hireDate !== undefined && (stage !== 'hired' || !validDate(hireDate, person.created) ||
+    hireDate > today || (prior && hireDate < prior.day))) return 'El inicio del empleo debe estar entre la derivación y hoy.'
   const next = stage === 'hired' ? '' : change.next
   if (stage !== 'hired' && !validDate(next, today)) return 'Indica la fecha del próximo seguimiento.'
   const referral: Referral = { code: person.code, day: prior?.day ?? today, stage }
   const referrals = prior ? vacancy.referrals.map(r => r === prior ? referral : r) : [...vacancy.referrals, referral]
   const event: Person['history'][number] = {
-    day: today, outcome: stage, next, vacancyId: vacancy.id, vacancy: company.name + ' · ' + vacancy.title,
+    day: today, outcome: stage, next, ...(hireDate ? { hireDate } : {}), vacancyId: vacancy.id, vacancy: company.name + ' · ' + vacancy.title,
   }
   const updated = { ...person, history: [...person.history, event] }
   return { ...office, vacancies: replace({ ...vacancy, referrals }), people: office.people.map(p => p === person ? updated : p) }

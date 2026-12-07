@@ -15,7 +15,16 @@ const role = z.string().trim().max(80)
 const transfer = z.object({ code, ownerId: z.uuid().nullable() })
   .refine(row => row.ownerId !== undefined)
   .transform(row => ({ code: row.code, ownerId: row.ownerId }))
+const target = z.number().int().min(1).max(100000)
 const changeSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('goals'), month: z.string().regex(/^\d{4}-\d{2}$/),
+    goals: z.object({ hires: target, interviews: target, participants: target }),
+  }),
+  z.object({
+    type: z.literal('retention'), code, checkpoint: z.union([z.literal(30), z.literal(60), z.literal(90)]),
+    result: z.enum(['retained', 'ended', 'unreachable']),
+  }),
   z.object({
     type: z.literal('assign'),
     transfers: z.array(transfer).min(1).max(500),
@@ -40,11 +49,11 @@ const changeSchema = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('refer'), id: z.uuid(), code, next: z.iso.date(), agreed: z.literal(true) }),
   z.object({
-    type: z.literal('progress'), id: z.uuid(), code, next: z.string().max(10),
+    type: z.literal('progress'), id: z.uuid(), code, next: z.string().max(10), hireDate: z.iso.date().optional(),
     stage: z.enum(['applied', 'interview', 'hired', 'ended']),
   }),
   z.object({ type: z.literal('closeVacancy'), id: z.uuid() }),
-  z.object({ type: z.literal('follow'), code, outcome: keys(milestones), next: z.string().max(10) }),
+  z.object({ type: z.literal('follow'), code, outcome: keys(milestones), next: z.string().max(10), hireDate: z.iso.date().optional() }),
   z.object({ type: z.literal('workshop'), title: z.string().trim().max(80), date: z.iso.date(), capacity: z.number().int() }),
   z.object({ type: z.enum(['enroll', 'withdraw', 'attend', 'absent']), id: z.uuid(), code }),
   z.object({ type: z.enum(['finish', 'cancel']), id: z.uuid() }),

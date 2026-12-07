@@ -1,5 +1,6 @@
 import 'server-only'
 import { createAdminClient, createClient } from '@/lib/supabase/server'
+import { impactMonths } from './municipal-impact'
 import { teamLoads, type TeamMember } from './municipal-team'
 import { chileDay, summarize, type Office, type PanelData } from './municipal-office'
 
@@ -36,7 +37,7 @@ export async function readPanel(): Promise<PanelData | 'signed-out' | 'denied' |
     // Only the aggregate rows cross the server boundary. Never include account IDs or case records.
     const loads = teamLoads(records, members, today).map((row, i) =>
       ({ ...row, id: row.id === 'unassigned' ? row.id : 'member-' + i }))
-    return { role: 'director', name: office.name, today, report, loads }
+    return { role: 'director', name: office.name, today, report, loads, impact: impactMonths(records, today) }
   }
   if (!roster.data.some(row => row.user_id === user.id && row.role === member.role)) return 'denied'
   return {

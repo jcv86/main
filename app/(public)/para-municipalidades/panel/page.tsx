@@ -1,4 +1,5 @@
 import { MunicipalPanel } from '@/components/dtc/municipal-panel'
+import { monthKey } from '@/lib/dtc/municipal-impact'
 import { chileDay, summarize, type Office, type Person } from '@/lib/dtc/municipal-office'
 
 export const dynamic = 'force-dynamic'
@@ -27,7 +28,44 @@ export default async function OfficeExample({ searchParams }: { searchParams: Pr
     { code: 'OM-106', role: 'Operación de maquinaria', situation: 'apply', setting: 'individual', created: day(-6), date: day(-2),
       history: [{ day: day(-2), outcome: 'missed', next: day(1) }] },
   ]
-  const office: Office = { people, companies: [
+  // A completed observation window lets the demo show outcomes without advancing the clock.
+  const cohort = monthKey(today, -4)
+  const priorDay = (offset: number) => new Date(Date.parse(cohort + '-01') + offset * 86400000).toISOString().slice(0, 10)
+  const roles = ['Apoyo contable', 'Recepcionista', 'Ejecutivo de ventas', 'Soporte técnico', 'Administración']
+  const codes = roles.map((_, i) => 'OM-' + (201 + i))
+  roles.forEach((role, i) => {
+    const start = 10 + i * 3
+    const person: Person = {
+      code: codes[i], ownerId: members[i % members.length].id, role, situation: 'interview', setting: 'workshop',
+      created: priorDay(0), date: priorDay(2), history: [{ day: priorDay(8), outcome: 'interview', next: priorDay(start) }],
+    }
+    if (i === 4) person.history.push({ day: priorDay(start), outcome: 'closed', next: '' })
+    else {
+      person.history.push({ day: priorDay(start + 1), outcome: 'hired', hireDate: priorDay(start), next: '' })
+      person.retention = [
+        { checkpoint: 30, result: 'retained', day: priorDay(start + 30) },
+        { checkpoint: 60, result: i === 1 ? 'ended' : 'retained', day: priorDay(start + 60) },
+      ]
+      if (i === 0 || i === 2) person.retention.push({
+        checkpoint: 90, result: i === 0 ? 'retained' : 'unreachable', day: priorDay(start + 90),
+      })
+    }
+    people.push(person)
+  })
+  people.push({
+    code: 'OM-206', role: 'Asistente de tienda', setting: 'individual', situation: 'apply', ownerId: members[1].id,
+    created: day(-41), date: day(-35), history: [{ day: day(-30), outcome: 'hired', hireDate: day(-30), next: '' }],
+  })
+  people.push({
+    code: 'OM-207', role: 'Asistente de despacho', setting: 'individual', situation: 'interview', ownerId: members[0].id,
+    created: monthKey(today) + '-01', date: today, history: [
+      { day: today, outcome: 'interview', next: today }, { day: today, outcome: 'hired', hireDate: today, next: '' },
+    ],
+  })
+  const office: Office = { people, goals: {
+    [monthKey(today)]: { hires: 4, interviews: 5, participants: 8 },
+    [cohort]: { hires: 4, interviews: 6, participants: 6 },
+  }, companies: [
     { id: 'logistica', name: 'Bodegas Horizonte', sector: 'Logística' },
     { id: 'comercio', name: 'Comercio Litoral', sector: 'Comercio minorista' },
   ], vacancies: [
@@ -38,12 +76,16 @@ export default async function OfficeExample({ searchParams }: { searchParams: Pr
       deadline: day(1), capacity: 1, skills: ['Atención al cliente', 'Caja'], status: 'open',
       referrals: [{ code: 'OM-102', day: day(-2), stage: 'referred' }] },
   ], workshops: [
+    { id: 'past-cv', title: 'CV y evidencia laboral', date: priorDay(2), capacity: 8, status: 'finished',
+      enrolled: codes, present: [codes[0], codes[1], codes[2], codes[4]] },
+    { id: 'past-interview', title: 'Simulación de entrevistas', date: priorDay(5), capacity: 8, status: 'finished',
+      enrolled: codes.slice(1), present: codes.slice(1) },
     { id: 'excel', title: 'Excel para inventario', date: day(2), capacity: 8, status: 'open', enrolled: [], present: [] },
     { id: 'cv', title: 'CV para atención al público', date: day(-4), capacity: 8, status: 'finished',
       enrolled: ['OM-102', 'OM-103', 'OM-105'], present: ['OM-102', 'OM-105'] },
     { id: 'interview', title: 'Práctica de entrevistas', date: today, capacity: 4, status: 'open',
       enrolled: ['OM-101', 'OM-102'], present: [] },
   ] }
-  return <MunicipalPanel showTeam={vista === 'equipo'} showCopilot={vista === 'copiloto'} showCompanies={vista === 'vacantes'} initial={{ role: 'staff', name: 'Oficina de ejemplo', office, today,
+  return <MunicipalPanel showImpact={vista === 'impacto'} showTeam={vista === 'equipo'} showCopilot={vista === 'copiloto'} showCompanies={vista === 'vacantes'} initial={{ role: 'staff', name: 'Oficina de ejemplo', office, today,
     team: { members, userId: 'example', supervisor: true }, report: summarize(office, today), revision: 0, officeId: 'example', userId: 'example' }} />
 }

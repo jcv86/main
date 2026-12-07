@@ -56,6 +56,7 @@ export default function MunicipalitiesPage() {
               Consultar por un piloto municipal <ArrowRight className="h-4 w-4" aria-hidden />
               <span className="sr-only"> (abre otra pestaña)</span>
             </Link>
+            <Link href="/para-municipalidades/panel?vista=impacto#municipal-views" className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-300 underline underline-offset-4">Explorar el tablero de impacto</Link>
             <Link href="/para-municipalidades/panel?vista=equipo#municipal-views" className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-300 underline underline-offset-4">Probar la gestión de equipos y carteras</Link>
             <Link href="/para-municipalidades/panel?vista=vacantes" className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-300 underline underline-offset-4">Probar empresas, vacantes y derivaciones</Link>
             <Link href="/para-municipalidades/panel?vista=copiloto#vacancy-person" className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-300 underline underline-offset-4">Probar el copiloto de orientación</Link>

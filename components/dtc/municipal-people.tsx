@@ -5,6 +5,7 @@ import { compareProfile, parseSkills } from '@/lib/dtc/municipal-match'
 import { displayDay, dueDate, endsFollowUp, historyLabels, milestones, vacancyState, type Change, type Office, type Outcome, type Person } from '@/lib/dtc/municipal-office'
 import { ownerOf, type TeamContext } from '@/lib/dtc/municipal-team'
 import { SkillsField } from './municipal-plan'
+import { HireDateField, MunicipalRetention } from './municipal-retention'
 
 const filters = ['Todos', 'Vencidos', 'Para hoy', 'Próximos', 'Cerrados'] as const
 
@@ -24,9 +25,11 @@ function FollowUpForm({ person, today, commit }: {
     <form className="mt-5 space-y-4 border-t border-slate-200 pt-4" onSubmit={async event => {
       event.preventDefault()
       if (!outcome) return
-      const next = String(new FormData(event.currentTarget).get('next') || '')
+      const values = new FormData(event.currentTarget)
+      const next = String(values.get('next') || '')
+      const start = outcome === 'hired' ? { hireDate: String(values.get('hireDate')) } : {}
       if (closing && !window.confirm('¿Confirmas el resultado y el cierre del seguimiento de ' + person.code + '?')) return
-      if (await commit({ type: 'follow', code: person.code, outcome, next })) setOutcome('')
+      if (await commit({ type: 'follow', code: person.code, outcome, next, ...start })) setOutcome('')
     }}>
       <label className="block text-sm font-bold">Resultado de hoy
         <select required value={outcome} onChange={e => setOutcome(e.target.value as Outcome | '')}
@@ -35,7 +38,8 @@ function FollowUpForm({ person, today, commit }: {
           {Object.entries(milestones).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>
       </label>
-      {closing ? <p className="text-sm">Este resultado cerrará el seguimiento.</p> : (
+      {outcome === 'hired' && <HireDateField person={person} today={today} />}
+      {closing ? <p className="text-sm">{outcome === 'hired' ? 'Se cerrará la búsqueda y se abrirán los controles de permanencia.' : 'Este resultado cerrará el seguimiento.'}</p> : (
         <label className="block text-sm font-bold">Próximo seguimiento
           <input name="next" type="date" min={today} required className="mt-2 block min-h-11 w-full min-w-0 rounded-lg border border-slate-400 bg-white px-2 text-base font-normal [color-scheme:light]" />
         </label>
@@ -203,6 +207,7 @@ export function MunicipalPeople({ office, team, today, initialCode, commit, add,
           <p className="text-sm font-semibold text-teal-800">{current.code} · {settings[current.setting].label}</p>
           <h3 className="mt-2 break-words text-xl font-bold">{current.role || 'Cargo por definir'}</h3>
           <CaseAssignment key={current.code + ':' + current.ownerId} person={current} team={team} commit={commit} />
+          <MunicipalRetention key={current.code} person={current} today={today} commit={commit} />
           {draft ? (
             <form key={current.code} className="mt-4 rounded-xl bg-slate-50 p-3" onSubmit={event => {
               event.preventDefault()
@@ -238,12 +243,13 @@ export function MunicipalPeople({ office, team, today, initialCode, commit, add,
               {v.title} · {companies.find(c => c.id === v.companyId)?.name}
             </button>)}
           </div>}
-          <p className="mt-3 text-sm leading-6">{current.history.at(-1)?.agreement?.practice ?? situations[current.situation].action}</p>
+          {dueDate(current) && <p className="mt-3 text-sm leading-6">{current.history.at(-1)?.agreement?.practice ?? situations[current.situation].action}</p>}
           <h4 className="mb-2 mt-5 flex items-center gap-2 font-bold"><CalendarDays size={17} aria-hidden /> Historial</h4>
           <ol className="max-h-56 space-y-2 overflow-auto text-sm text-slate-700">
             <li>{displayDay(current.created)} · Ficha registrada · Revisar el {displayDay(current.date)}</li>
-            {current.history.map(({ day, outcome, next, vacancy, vacancyId, agreement }, i) => <li key={i} className="break-words">
+            {current.history.map(({ day, outcome, next, vacancy, vacancyId, agreement, hireDate }, i) => <li key={i} className="break-words">
               {displayDay(day)} · {historyLabels[outcome]}{next && ' · Revisar el ' + displayDay(next)}
+              {hireDate && hireDate !== day && <span className="block">Inicio del empleo · {displayDay(hireDate)}</span>}
               {vacancy && (vacancyId ? (
                 <button type="button" className="block min-h-11 max-w-full whitespace-normal break-words text-left font-semibold text-teal-800 underline underline-offset-4"
                   onClick={() => openVacancy(vacancyId, current.code)}>{vacancy}</button>

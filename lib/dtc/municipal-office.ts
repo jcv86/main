@@ -1,5 +1,7 @@
 import { validDate, type settings, type situations } from './municipal-plan'
 import { assignCases, type TeamContext, type Transfer, type teamLoads } from './municipal-team'
+import { monthKey, type Goals, type ImpactMonth } from './municipal-impact'
+import { recordRetention, type Checkpoint, type RetentionEntry, type RetentionResult } from './municipal-retention'
 import { parseSkills } from './municipal-match'
 import { buildGuidance } from './municipal-guidance'
 import { validPractice, type Agreement } from './municipal-copilot'
@@ -26,11 +28,12 @@ export type Plan = {
   skills?: string[]
   date: string
 }
-type FollowUp = { day: string; outcome: keyof typeof historyLabels; next: string; vacancy?: string; vacancyId?: string; agreement?: Agreement }
+type FollowUp = { day: string; outcome: keyof typeof historyLabels; next: string; vacancy?: string; vacancyId?: string; agreement?: Agreement; hireDate?: string }
 export type Person = Plan & {
   code: string
   created: string
   history: FollowUp[]
+  retention?: RetentionEntry[]
   ownerId?: string
   assignments?: { day: string; by: string; from?: string; to?: string }[]
 }
@@ -43,14 +46,16 @@ export type Workshop = {
   present: string[]
   status: 'open' | 'finished' | 'cancelled'
 }
-export type Office = { people: Person[]; workshops: Workshop[]; companies?: Company[]; vacancies?: Vacancy[] }
+export type Office = { goals?: Record<string, Goals>; people: Person[]; workshops: Workshop[]; companies?: Company[]; vacancies?: Vacancy[] }
 export type Change =
   | VacancyChange
+  | { type: 'goals'; month: string; goals: Goals }
+  | { type: 'retention'; code: string; checkpoint: Checkpoint; result: RetentionResult }
   | { type: 'assign'; transfers: Transfer[] }
   | { type: 'guidance'; id: string; code: string; next: string; agreement: Agreement }
   | { type: 'profile'; code: string; role: string; skills: string[] }
   | { type: 'person'; code: string; plan: Plan }
-  | { type: 'follow'; code: string; outcome: Outcome; next: string }
+  | { type: 'follow'; code: string; outcome: Outcome; next: string; hireDate?: string }
   | { type: 'workshop'; title: string; date: string; capacity: number }
   | { type: 'enroll' | 'withdraw' | 'attend' | 'absent'; id: string; code: string }
   | { type: 'finish' | 'cancel'; id: string }
@@ -73,6 +78,16 @@ export function endsFollowUp(outcome: Outcome) {
 
 // Apply one intent to a freshly loaded revision. Never accept a replacement roster from the client.
 export function applyChange(office: Office, change: Change, today: string, team?: TeamContext): Office | string {
+  if (change.type === 'goals') {
+    if (!team?.supervisor || !team.members.some(m => m.id === team.userId)) return 'Solo la jefatura puede establecer metas.'
+    if (![monthKey(today), monthKey(today, 1)].includes(change.month)) return 'Elige el mes actual o el siguiente.'
+    const { hires, interviews, participants } = change.goals
+    if (![hires, interviews, participants].every(n => Number.isInteger(n) && n >= 1 && n <= 100000)) {
+      return 'Usa metas enteras entre 1 y 100.000.'
+    }
+    return { ...office, goals: { ...office.goals, [change.month]: { hires, interviews, participants } } }
+  }
+  if (change.type === 'retention') return recordRetention(office, change.code, change.checkpoint, change.result, today)
   if (change.type === 'assign') {
     return team ? assignCases(office, change.transfers, team, today) : 'Vuelve a cargar el equipo de tu oficina.'
   }
@@ -132,7 +147,9 @@ export function applyChange(office: Office, change: Change, today: string, team?
     if (!person || !dueDate(person)) return 'La ficha ya está cerrada o no está disponible.'
     const next = endsFollowUp(change.outcome) ? '' : change.next
     if (!endsFollowUp(change.outcome) && !validDate(next, today)) return 'Indica la próxima fecha de seguimiento.'
-    const event = { day: today, outcome: change.outcome, next }
+    if (change.hireDate !== undefined && (change.outcome !== 'hired' ||
+      !validDate(change.hireDate, person.created) || change.hireDate > today)) return 'Revisa la fecha de inicio del empleo.'
+    const event = { day: today, outcome: change.outcome, next, ...(change.hireDate ? { hireDate: change.hireDate } : {}) }
     const updated = { ...person, history: [...person.history, event] }
     return { ...office, people: people.map(p => p === person ? updated : p) }
   }
@@ -210,6 +227,6 @@ export function summarize(office: Office, today: string) {
 
 export type Report = ReturnType<typeof summarize>
 export type PanelData = { name: string; today: string; report: Report } & (
-  | { role: 'director'; loads: ReturnType<typeof teamLoads> }
+  | { role: 'director'; impact: ImpactMonth[]; loads: ReturnType<typeof teamLoads> }
   | { role: 'staff'; team: TeamContext; office: Office; revision: number; officeId: string; userId: string }
 )
