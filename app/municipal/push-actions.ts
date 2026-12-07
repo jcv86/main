@@ -17,7 +17,9 @@ export async function pushSettingsAction(
   const account = await beneficiaryAccount()
   if (typeof account === 'string') return fail('Actualiza la página para verificar tu acceso.')
   const { userId, admin } = account
-  const publicKey = process.env.VERCEL_ENV === 'production' && (process.env.CRON_SECRET?.trim().length ?? 0) >= 16
+  const secret = process.env.CRON_SECRET?.trim()
+  const publicKey = process.env.VERCEL_ENV === 'production' && secret && secret.length >= 16 &&
+    secret !== process.env.NEXT_PUBLIC_CRON_SECRET?.trim()
     ? pushPublicKey() : ''
   if (!subscription && action === 'status') {
     const check = audience === 'staff'

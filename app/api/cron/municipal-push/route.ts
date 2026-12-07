@@ -7,13 +7,14 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
-const reply = (status: number, data: object) => Response.json(data, {
-  status, headers: { 'Cache-Control': 'private, no-store' },
+const reply = (status: number, data: object) => new Response(JSON.stringify(data), {
+  status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' },
 })
 
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET?.trim()
-  if (process.env.VERCEL_ENV !== 'production' || !secret || secret.length < 16 || !pushPublicKey()) {
+  if (process.env.VERCEL_ENV !== 'production' || !secret || secret.length < 16 ||
+      secret === process.env.NEXT_PUBLIC_CRON_SECRET?.trim() || !pushPublicKey()) {
     return reply(503, { enabled: false })
   }
   const auth = Buffer.from(request.headers.get('authorization') ?? '')
