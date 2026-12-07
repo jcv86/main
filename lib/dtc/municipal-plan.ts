@@ -22,6 +22,7 @@ export const situations = {
     title: 'Elige un trabajo para explorar',
     action: 'Anota dos tareas que sabes hacer, aunque las hayas aprendido fuera de un empleo. Busca un aviso que pida una de ellas.',
     example: 'Si has organizado pedidos de un negocio familiar, revisa avisos de auxiliar de bodega.',
+    question: '¿Qué tarea de este cargo ya has hecho en casa, en un curso o en un trabajo?',
     review: '¿Qué cargo elegiste y qué tarea ya sabes hacer?',
     evidence: 'Un aviso y una tarea que puedas explicar.',
     resource: 'office',
@@ -31,6 +32,7 @@ export const situations = {
     title: 'Adapta tu CV a una vacante',
     action: 'Elige un requisito del aviso y escribe una línea de tu CV que muestre cómo lo cumpliste. Incluye una tarea y su resultado.',
     example: '“Revisaba los pedidos antes del despacho y avisaba al equipo si faltaba algún producto”.',
+    question: '¿Qué tarea del aviso puedes describir con un verbo, una acción concreta y un resultado?',
     review: '¿Qué requisito puedes demostrar ahora con tu CV?',
     evidence: 'El aviso y la nueva versión de tu CV.',
     resource: 'office',
@@ -40,6 +42,7 @@ export const situations = {
     title: 'Busca formación para una tarea concreta',
     action: 'Identifica una tarea que se repita en los avisos. Compara un curso con esa tarea y revisa requisitos, fechas y modalidad.',
     example: 'Para un cargo administrativo que pide planillas, revisa si el curso enseña filtros y fórmulas.',
+    question: '¿Qué te pedirían hacer en tu primer día y qué parte necesitas practicar?',
     review: '¿El curso cubre lo que necesitas y puedes asistir en ese horario?',
     evidence: 'El nombre del curso y sus requisitos, o una duda para la OMIL.',
     resource: 'courses',
@@ -72,6 +75,21 @@ export const situations = {
     resource: 'followup',
   },
 } as const
+
+export function rolePrompt(role: string, situation: keyof typeof situations) {
+  const name = role.trim()
+  if (!name) return situations[situation].example
+  if (situation === 'followup') {
+    return `“Hola, postulé al cargo de ${name}. ¿Me podrían indicar cuándo comunicarán los próximos pasos?”`
+  }
+  if (situation === 'apply') {
+    return `“Me interesa el cargo de ${name}. ¿Qué turnos tienen, dónde se trabaja y cómo les hago llegar mi CV?”`
+  }
+  if (situation === 'interview') {
+    return `“¿Qué experiencia te preparó para trabajar como ${name}? Cuéntame un problema que resolviste y qué resultado obtuviste”.`
+  }
+  return situations[situation].question
+}
 
 export const resources = {
   office: { label: 'Buscar mi OMIL en SENCE', href: 'https://sence.gob.cl/personas/omil' },

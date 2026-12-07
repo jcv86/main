@@ -49,8 +49,9 @@ export default function MunicipalitiesPage() {
             ))}
           </dl>
           <div className="flex flex-wrap items-center gap-5">
-            <Link href="/contact?piloto=municipal#formulario" className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-teal-300 px-5 py-3 text-sm font-bold text-slate-950 hover:bg-teal-200">
+            <Link href="/contact?piloto=municipal#formulario" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-teal-300 px-5 py-3 text-sm font-bold text-slate-950 hover:bg-teal-200">
               Consultar por un piloto municipal <ArrowRight className="h-4 w-4" aria-hidden />
+              <span className="sr-only"> (abre otra pestaña)</span>
             </Link>
             <Link href="/como-funciona#ejemplo-de-recorrido" className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-300 underline underline-offset-4">Explorar el recorrido personal en DTC</Link>
           </div>

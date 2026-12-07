@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { ArrowUpRight, CalendarDays, Check, Printer, RotateCcw } from 'lucide-react'
-import { localDate, resources, settings, situations } from '@/lib/dtc/municipal-plan'
+import { localDate, resources, rolePrompt, settings, situations } from '@/lib/dtc/municipal-plan'
 import { Button } from '@/components/ui/button'
 
 type Setting = keyof typeof settings
@@ -37,7 +37,7 @@ export function MunicipalPlan() {
     document.getElementById('municipal-role')?.focus()
   }
 
-  const dateLabel = date && date >= today
+  const dateLabel = date.length === 10 && date >= today
     ? new Date(date + 'T12:00:00').toLocaleDateString('es-CL', { dateStyle: 'long' })
     : ''
 
@@ -78,8 +78,8 @@ export function MunicipalPlan() {
             <h2 className="mt-4 text-2xl font-bold tracking-tight sm:text-3xl">{plan.title}</h2>
             {role.trim() && <p className="mt-2 break-words font-semibold text-teal-800">Mi objetivo · {role.trim()}</p>}
             <p className="mt-4 leading-7">{plan.action}</p>
-            <p className="mt-4 border-l-2 border-teal-600 pl-4 text-sm leading-6 text-slate-700">
-              <strong>Ejemplo · </strong>{plan.example}
+            <p className="mt-4 break-words border-l-2 border-teal-600 pl-4 text-sm leading-6 text-slate-700">
+              <strong>{role.trim() ? 'Para tu objetivo' : 'Ejemplo'} · </strong>{rolePrompt(role, situation)}
             </p>
             <p className="mt-5 text-sm leading-6">{settings[setting].preparation}</p>
             <div aria-hidden className="hidden h-16 border-b border-slate-400 print:block" />
@@ -87,28 +87,34 @@ export function MunicipalPlan() {
             <p className="mt-1 leading-6">{plan.evidence}</p>
             <p className="mt-3 text-sm leading-6 text-slate-700">{plan.review}</p>
           </div>
-          <div className="mt-6 border-t border-slate-300 pt-5">
-            <label htmlFor="review-date" className="flex items-center gap-2 font-bold">
-              <CalendarDays aria-hidden className="h-5 w-5 text-teal-700" /> Fecha de seguimiento
-            </label>
-            <input id="review-date" type="date" min={today} value={date} onChange={e => setDate(e.target.value)}
-              required className="mt-2 block min-h-12 w-full min-w-0 rounded-xl border border-slate-400 bg-white px-3 text-base text-slate-950 [color-scheme:light] print:hidden" />
-            {today && !dateLabel && <p role="alert" className="mt-2 text-sm text-red-800">Elige hoy o una fecha posterior.</p>}
-            <p className="hidden print:block">{dateLabel || 'Por acordar'}</p>
-            <a href={resource.href} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-teal-800 underline underline-offset-4">
-              {resource.label}<ArrowUpRight className="h-4 w-4 shrink-0 print:hidden" aria-hidden />
-              <span className="sr-only"> (abre otra pestaña)</span>
-            </a>
-            <p className="hidden break-words text-sm print:block">{resource.href.startsWith('/') ? 'https://www.despegatucarrera.com' : ''}{resource.href}</p>
-          </div>
-          <div className="mt-4 flex flex-wrap items-center gap-2 print:hidden">
-            <Button type="button" disabled={!dateLabel} onClick={() => window.print()} className="min-h-12 rounded-xl bg-slate-950 px-5 text-white hover:bg-slate-800">
-              <Printer className="mr-2 h-4 w-4" aria-hidden /> Imprimir o guardar PDF
-            </Button>
-            <button type="button" onClick={clearPlan} className="inline-flex min-h-11 items-center gap-2 px-2 text-sm font-semibold text-slate-700">
-              <RotateCcw className="h-4 w-4" aria-hidden /> Nueva ficha
-            </button>
-          </div>
+          <form onSubmit={event => {
+            event.preventDefault()
+            if (dateLabel) window.print()
+          }}>
+            <div className="mt-6 border-t border-slate-300 pt-5">
+              <label htmlFor="review-date" className="flex items-center gap-2 font-bold">
+                <CalendarDays aria-hidden className="h-5 w-5 text-teal-700" /> Fecha de seguimiento
+              </label>
+              <input id="review-date" type="date" min={today} max="9999-12-31" value={date}
+                onInput={e => setDate(e.currentTarget.value)} onChange={e => setDate(e.target.value)}
+                required className="mt-2 block min-h-12 w-full min-w-0 rounded-xl border border-slate-400 bg-white px-3 text-base text-slate-950 [color-scheme:light] print:hidden" />
+              {today && !dateLabel && <p role="alert" className="mt-2 text-sm text-red-800">Elige hoy o una fecha posterior.</p>}
+              <p className="hidden print:block">{dateLabel || 'Por acordar'}</p>
+              <a href={resource.href} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-teal-800 underline underline-offset-4">
+                {resource.label}<ArrowUpRight className="h-4 w-4 shrink-0 print:hidden" aria-hidden />
+                <span className="sr-only"> (abre otra pestaña)</span>
+              </a>
+              <p className="hidden break-words text-sm print:block">{resource.href.startsWith('/') ? 'https://www.despegatucarrera.com' : ''}{resource.href}</p>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center gap-2 print:hidden">
+              <Button type="submit" disabled={!dateLabel} className="min-h-12 rounded-xl bg-slate-950 px-5 text-white hover:bg-slate-800">
+                <Printer className="mr-2 h-4 w-4" aria-hidden /> Imprimir o guardar PDF
+              </Button>
+              <button type="button" onClick={clearPlan} className="inline-flex min-h-11 items-center gap-2 px-2 text-sm font-semibold text-slate-700">
+                <RotateCcw className="h-4 w-4" aria-hidden /> Nueva ficha
+              </button>
+            </div>
+          </form>
           <p className="mt-3 text-xs leading-5 text-slate-600 print:hidden">Esta ficha se prepara en esta pestaña. Guarda tu copia antes de salir. En un equipo compartido, pulsa «Nueva ficha» al terminar.</p>
         </article>
       </div>
