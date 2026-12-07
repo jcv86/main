@@ -79,7 +79,7 @@ function collect(parts: Fragment[]): PostingReading {
     title: titles.length === 1 ? titles[0] : '',
     required: required.filter(item => !ambiguous.has(normalizeTerm(item))).slice(0, 15),
     desirable: desirable.filter(item => !ambiguous.has(normalizeTerm(item))).slice(0, 15),
-    duties: [...new Set(select('duties', 180))].slice(0, 8),
+    duties: [...new Set(select('duties', 180))].slice(0, 6),
   }
 }
 

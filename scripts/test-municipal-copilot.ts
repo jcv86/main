@@ -53,6 +53,9 @@ assert.equal(buildGuidance(person, vacancy, unavailable, today).actions[0].works
 assert.equal(buildGuidance(person, { ...vacancy, status: 'closed' }, [workshop], today).actions[0].workshopId, undefined)
 const unknown = buildGuidance({ ...person, skills: undefined, role: 'Cocina' }, vacancy, [], today)
 assert.equal(unknown.goal, false)
+assert.match(unknown.focus, /Cocina/)
+assert.notEqual(guide.focus, buildGuidance({ ...person, situation: 'cv' }, vacancy, [], today).focus)
+assert.equal(readPosting('Funciones: A, B\nC\nD\nE\nF\nG\nH').duties.length, 6)
 assert.deepEqual(unknown.actions.map(action => action.skill), skills)
 assert.deepEqual(buildGuidance({ ...person, skills }, vacancy, [], today).actions, [])
 

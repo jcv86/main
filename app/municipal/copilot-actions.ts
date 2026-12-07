@@ -67,9 +67,14 @@ async function propose(title: string, skill: string, duties: string[]): Promise<
 }
 
 // The public demo only accepts these two fixed examples. Personal data is never used as a cache key.
-const exampleReading = unstable_cache(() => extract(samplePosting), ['municipal-posting-demo-v1'], { revalidate: 86400 })
-const examplePractice = unstable_cache(() => propose('Auxiliar de bodega', 'Excel', ['Preparar pedidos y registrar movimientos de stock.']),
-  ['municipal-excel-demo-v1'], { revalidate: 86400 })
+const exampleReading = unstable_cache(async () => {
+  if (!await allowed('demo-reading')) throw new Error('Ejemplo no disponible')
+  return extract(samplePosting)
+}, ['municipal-posting-demo-v1'], { revalidate: 86400 })
+const examplePractice = unstable_cache(async () => {
+  if (!await allowed('demo-practice')) throw new Error('Ejemplo no disponible')
+  return propose('Auxiliar de bodega', 'Excel', ['Preparar pedidos y registrar movimientos de stock.'])
+}, ['municipal-excel-demo-v1'], { revalidate: 86400 })
 
 export async function analyzePosting(text: string): Promise<{ source: 'local' | 'ai'; reading: PostingReading; message?: string }> {
   const input = z.string().trim().min(1).max(5000).safeParse(text)

@@ -68,6 +68,10 @@ function AgreementForm({ action, person, vacancy, workshops, today, demo, commit
         <div className="flex flex-wrap gap-x-4">
           {(!demo || (vacancy.id === 'bodega' && skill === 'Excel')) && !editing && source !== 'ai' &&
             <button type="button" className={link} disabled={pending} onClick={adjust}>Ajustar práctica con IA</button>}
+          {source === 'ai' && !editing && <button type="button" className={link} onClick={() => {
+            setDraft({ practice, proof, training })
+            setSource('base')
+          }}>Recuperar propuesta local</button>}
           <button type="button" disabled={pending} className={link} onClick={() => setEditing(!editing)}>{editing ? 'Ver propuesta' : 'Editar propuesta'}</button>
         </div>
       </div>
@@ -84,7 +88,7 @@ function AgreementForm({ action, person, vacancy, workshops, today, demo, commit
         <input type="date" required className={field} min={enroll && workshop ? workshop.date : today} max={vacancy.deadline}
           value={next} onChange={event => setNext(event.target.value)} />
       </label>
-      <p className="text-xs leading-5 text-slate-600">Al guardar, la agenda de {person.code} cambiará del {displayDay(agenda)} al {displayDay(next)}. Omite datos personales.</p>
+      <p className="text-xs leading-5 text-slate-600">Al guardar, la agenda de {person.code} cambiará del {displayDay(agenda)} al {next ? displayDay(next) : 'día que elijas'}. Omite datos personales.</p>
       {error && <p role="alert" className="text-red-800">{error}</p>}
       <button disabled={pending} className="min-h-11 rounded-xl bg-teal-800 px-4 py-2 font-bold text-white disabled:opacity-50">
         {enroll ? 'Guardar acuerdo e inscribir' : 'Guardar acuerdo'}
@@ -95,7 +99,7 @@ function AgreementForm({ action, person, vacancy, workshops, today, demo, commit
 
 export function MunicipalCopilot(props: Props) {
   const { person, vacancy, workshops, today, openPerson } = props
-  const { questions, actions } = buildGuidance(person, vacancy, workshops, today)
+  const { focus, questions, actions } = buildGuidance(person, vacancy, workshops, today)
   const [selected, setSelected] = useState('')
   const action = actions.find(a => a.skill === selected) ?? actions[0]
   const last = person.history.at(-1)
@@ -107,7 +111,8 @@ export function MunicipalCopilot(props: Props) {
         <p>{last.agreement.practice}</p>
         <button className={link} onClick={() => openPerson(person.code)}>Ver acuerdo y seguimiento del {displayDay(last.next)}</button>
       </div> : <>
-        <details open={!action || !person.role}>
+        <p className="font-medium">{focus}</p>
+        <details open={!action}>
           <summary className="cursor-pointer font-semibold text-teal-900">Preguntas para orientar la conversación</summary>
           <ul className="ml-4 mt-2 list-disc space-y-2">{questions.map(q => <li key={q}>{q}</li>)}</ul>
         </details>

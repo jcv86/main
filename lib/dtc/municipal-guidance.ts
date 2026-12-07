@@ -1,6 +1,6 @@
 import { compareProfile, normalizeTerm } from './municipal-match'
 import type { Person, Workshop } from './municipal-office'
-import { validDate } from './municipal-plan'
+import { situations, validDate } from './municipal-plan'
 import { vacancyState, type Vacancy } from './municipal-vacancies'
 
 export type GuidanceAction = {
@@ -85,5 +85,8 @@ export function buildGuidance(person: Person, vacancy: Vacancy, workshops: Works
       ...(workshop ? { workshopId: workshop.id } : {}),
     }
   })
-  return { ...comparison, questions, actions }
+  const focus = comparison.goal
+    ? situations[person.situation].action
+    : questions.shift()!
+  return { ...comparison, focus, questions, actions }
 }
