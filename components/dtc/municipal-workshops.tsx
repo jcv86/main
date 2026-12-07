@@ -39,7 +39,7 @@ export function MunicipalWorkshops({ office, today, commit }: {
           <article key={w.id} className="rounded-2xl bg-white p-5 text-slate-950 sm:p-6">
             <p className="text-sm font-semibold text-teal-800">{displayDay(w.date)} · {status}</p>
             <h3 className="my-2 break-words text-xl font-bold">{w.title}</h3>
-            <p className="text-sm text-slate-600">{w.enrolled.length} de {w.capacity} cupos ocupados · {w.present.length} asistencias</p>
+            <p className="text-sm text-slate-600">Inscripciones {w.enrolled.length}/{w.capacity} · Asistencias {w.present.length}</p>
             {open && <div className="mt-4">
               {full ? <p>Cupos completos</p> : !available.length ? <p>Sin fichas disponibles para inscribir.</p> : (
                 <form className="flex flex-wrap items-end gap-3" onSubmit={event => {
@@ -75,7 +75,7 @@ export function MunicipalWorkshops({ office, today, commit }: {
             )}
             {open && <div className="mt-4 flex flex-wrap items-center gap-x-5 border-t border-slate-200 pt-3 text-sm">
               {canAttend && <button className="min-h-11 font-bold text-teal-800" onClick={() => {
-                if (window.confirm('¿Finalizar con ' + w.present.length + ' asistencias? Se cerrará la lista y se incluirá en el informe.')) void commit({ type: 'finish', id: w.id })
+                if (window.confirm('¿Finalizar el taller? Asistieron ' + w.present.length + ' de ' + w.enrolled.length + '. Se cerrará la lista y se incluirá en el informe.')) void commit({ type: 'finish', id: w.id })
               }}>Finalizar taller</button>}
               {!w.present.length && <button className="min-h-11 text-slate-600 underline" onClick={() => {
                 if (window.confirm('¿Cancelar este taller y cerrar las inscripciones?')) void commit({ type: 'cancel', id: w.id })

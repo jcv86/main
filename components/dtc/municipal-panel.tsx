@@ -19,18 +19,20 @@ export function MunicipalPanel({ initial, saveAction }: { initial: PanelData; sa
   const demo = !saveAction
   const [data, setData] = useState(initial)
   const [view, setView] = useState<View>(initial.role === 'director' ? 'report' : 'people')
+  const [newCode, setNewCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<{ message: string; error?: boolean; reload?: boolean }>()
   const saving = useRef(false)
   const { today, report } = data
   const stats = [
     { label: 'Personas', number: report.people, detail: report.open + ' con seguimiento abierto', icon: Users },
-    { label: 'Para revisar', number: report.overdue + report.due, detail: report.overdue + ' vencidos · ' + report.due + ' para hoy', icon: CalendarDays },
+    { label: 'Para revisar', number: report.overdue + report.due, detail: report.overdue + (report.overdue === 1 ? ' vencido' : ' vencidos') + ' · ' + report.due + ' para hoy', icon: CalendarDays },
     { label: 'Con entrevista', number: report.interviews, detail: report.hired + ' con contratación confirmada', icon: Briefcase },
-    { label: 'Talleres abiertos', number: report.scheduled, detail: report.finished + ' finalizados', icon: GraduationCap },
+    { label: 'Talleres abiertos', number: report.scheduled, detail: report.finished + (report.finished === 1 ? ' finalizado' : ' finalizados'), icon: GraduationCap },
   ]
 
   function navigate(next: View) {
+    setNewCode('')
     setView(next)
     setNotice(undefined)
   }
@@ -58,6 +60,7 @@ export function MunicipalPanel({ initial, saveAction }: { initial: PanelData; sa
         setData({ ...data, office, report: summarize(office, today) })
       }
       if (change.type === 'person') {
+        setNewCode(change.code.trim().toUpperCase())
         setView('people')
         window.scrollTo(0, 0)
       }
@@ -120,7 +123,7 @@ export function MunicipalPanel({ initial, saveAction }: { initial: PanelData; sa
         {view === 'report' && <div className="mt-6 print:mt-0"><MunicipalReport report={report} name={data.name} today={today} demo={demo} /></div>}
         {data.role === 'staff' && view !== 'report' && (
           <fieldset disabled={busy || notice?.reload} aria-busy={busy} className="min-w-0">
-            {view === 'people' && <div className="print:hidden"><MunicipalPeople people={data.office.people} today={today} commit={commit} add={() => navigate('add')} /></div>}
+            {view === 'people' && <div className="print:hidden"><MunicipalPeople people={data.office.people} today={today} initialCode={newCode} commit={commit} add={() => navigate('add')} /></div>}
             {view === 'workshops' && <div className="print:hidden"><MunicipalWorkshops office={data.office} today={today} commit={commit} /></div>}
             {view === 'add' && <MunicipalPlan busy={busy} officeDay={today} register={(code, plan) => void commit({ type: 'person', code, plan })} />}
           </fieldset>

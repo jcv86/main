@@ -42,17 +42,26 @@ function FollowUpForm({ person, today, commit }: {
   )
 }
 
-export function MunicipalPeople({ people, today, commit, add }: {
-  people: Person[]; today: string; commit: (change: Change) => Promise<boolean>; add: () => void
+export function MunicipalPeople({ people, today, initialCode, commit, add }: {
+  people: Person[]; today: string; initialCode: string; commit: (change: Change) => Promise<boolean>; add: () => void
 }) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<typeof filters[number]>('Todos')
-  const [selected, setSelected] = useState('')
+  const [selected, setSelected] = useState(initialCode)
   const visible = people.filter(p =>
     (filter === 'Todos' || filter === bucket(p, today)) &&
     (p.code + ' ' + p.role).toLowerCase().includes(query.trim().toLowerCase())
   ).sort((a, b) => (dueDate(a) || 'Z').localeCompare(dueDate(b) || 'Z') || a.code.localeCompare(b.code))
   const current = visible.find(p => p.code === selected) ?? visible[0]
+
+  async function record(change: Change) {
+    const saved = await commit(change)
+    if (saved) {
+      setSelected(current.code)
+      setFilter('Todos')
+    }
+    return saved
+  }
 
   return (
     <section>
@@ -110,7 +119,7 @@ export function MunicipalPeople({ people, today, commit, add }: {
               {displayDay(entry.day)} · {milestones[entry.outcome]}{entry.next && ' · Revisar el ' + displayDay(entry.next)}
             </li>)}
           </ol>
-          {dueDate(current) && <FollowUpForm key={current.code + ':' + current.history.length} person={current} today={today} commit={commit} />}
+          {dueDate(current) && <FollowUpForm key={current.code + ':' + current.history.length} person={current} today={today} commit={record} />}
         </article>}
       </div>
     </section>
