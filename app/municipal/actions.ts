@@ -11,10 +11,14 @@ const code = z.string().trim().max(12)
 const skills = z.array(z.string().trim().min(1).max(60)).max(15)
 const guidanceText = z.string().trim().min(4).max(400)
 const role = z.string().trim().max(80)
+// A release must carry explicit null. An omitted recipient is never a release.
+const transfer = z.object({ code, ownerId: z.uuid().nullable() })
+  .refine(row => row.ownerId !== undefined)
+  .transform(row => ({ code: row.code, ownerId: row.ownerId }))
 const changeSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('assign'),
-    transfers: z.array(z.object({ code, ownerId: z.uuid().nullable() })).min(1).max(500),
+    transfers: z.array(transfer).min(1).max(500),
   }),
   z.object({
     type: z.literal('person'), code,
