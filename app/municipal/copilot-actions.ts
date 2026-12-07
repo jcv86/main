@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { readPanel } from '@/lib/dtc/municipal-access'
 import { createRateLimiter } from '@/lib/middleware/rate-limit'
 import { samplePosting, validPractice, type Practice } from '@/lib/dtc/municipal-copilot'
-import { groundReading, readPosting, sanitizePosting, type PostingReading } from '@/lib/dtc/municipal-posting'
+import { reconcileReading, readPosting, sanitizePosting, type PostingReading } from '@/lib/dtc/municipal-posting'
 
 const readingSchema = z.object({
   title: z.string(), required: z.array(z.string()), desirable: z.array(z.string()), duties: z.array(z.string()),
@@ -53,7 +53,7 @@ async function extract(text: string) {
   const result = await generate(readingSchema,
     'Extrae solo frases literales del aviso. title es el cargo, required son competencias obligatorias, desirable son competencias deseables y duties son tareas. Una competencia por elemento, hasta 15 de 60 caracteres por lista. Hasta 6 tareas de 180 caracteres. Omite datos personales, condiciones protegidas, requisitos negados y cualquier inferencia. Deja vacío lo que no figure.',
     { aviso: text })
-  const reading = groundReading(text, result)
+  const reading = reconcileReading(text, result)
   if (!reading.required.length && !reading.desirable.length && !reading.duties.length) throw new Error('Sin respaldo textual')
   return reading
 }
@@ -70,7 +70,7 @@ async function propose(title: string, skill: string, duties: string[]): Promise<
 const exampleReading = unstable_cache(async () => {
   if (!await allowed('demo-reading')) throw new Error('Ejemplo no disponible')
   return extract(samplePosting)
-}, ['municipal-posting-demo-v1'], { revalidate: 86400 })
+}, ['municipal-posting-demo-v2'], { revalidate: 86400 })
 const examplePractice = unstable_cache(async () => {
   if (!await allowed('demo-practice')) throw new Error('Ejemplo no disponible')
   return propose('Auxiliar de bodega', 'Excel', ['Preparar pedidos y registrar movimientos de stock.'])

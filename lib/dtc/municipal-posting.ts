@@ -113,3 +113,21 @@ export function groundReading(text: string, proposed: PostingReading): PostingRe
   }
   return collect(grounded)
 }
+
+// Preserve explicit requirements even when the provider returns an incomplete list.
+// Grounded suggestions may add details from prose, never shorten an explicit skill.
+export function reconcileReading(text: string, proposed: PostingReading): PostingReading {
+  const source = fragments(text)
+  const explicit = collect(source)
+  const grounded = groundReading(text, proposed)
+  const combined = source.filter(item => item.section && item.section !== 'title')
+  for (const section of ['required', 'desirable', 'duties'] as const) {
+    const known = explicit[section]
+    for (const value of grounded[section]) {
+      const term = ' ' + normalizeTerm(value) + ' '
+      if (known.some(label => (' ' + normalizeTerm(label) + ' ').includes(term))) continue
+      combined.push({ section, text: value })
+    }
+  }
+  return { ...collect(combined), title: explicit.title || grounded.title }
+}

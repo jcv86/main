@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { buildGuidance } from '../lib/dtc/municipal-guidance'
 import type { Person, Workshop } from '../lib/dtc/municipal-office'
-import { groundReading, readPosting, sanitizePosting } from '../lib/dtc/municipal-posting'
+import { groundReading, readPosting, reconcileReading, sanitizePosting } from '../lib/dtc/municipal-posting'
 import type { Vacancy } from '../lib/dtc/municipal-vacancies'
 
 const posting = `Cargo: Auxiliar de bodega
@@ -17,6 +17,12 @@ const title = 'Auxiliar de bodega'
 const skills = ['Inventario', 'Preparación de pedidos', 'Excel']
 const reading = { title, required: skills, desirable: ['Manejo de transpaleta'], duties: ['Preparar pedidos y registrar movimientos de stock'] }
 assert.deepEqual(readPosting(posting), reading)
+assert.deepEqual(reconcileReading(posting, {
+  title: '', required: ['Inventario', 'SQL'], desirable: [], duties: [],
+}), reading)
+assert.deepEqual(reconcileReading('Requisitos: Excel avanzado, Inglés B2.', {
+  title: '', required: ['Excel', 'Inglés'], desirable: [], duties: [],
+}).required, ['Excel avanzado', 'Inglés B2'])
 assert.doesNotMatch(sanitizePosting(posting), /9988|@|345|Edad/)
 assert.deepEqual(groundReading(posting, {
   ...reading, required: [...skills, 'SAP', 'Manejo de transpaleta', 'SQL'], duties: [...reading.duties, '9988'],
@@ -25,6 +31,10 @@ assert.deepEqual(groundReading('Requisitos: Excel avanzado, Inglés B2, C++.', {
   title: 'Analista', required: ['Excel', 'Inglés', 'C', 'C++'], desirable: [], duties: [],
 }), { title: '', required: ['C++'], desirable: [], duties: [] })
 assert.deepEqual(readPosting('Requisitos: Excel\nDeseable: Excel').required, [])
+
+assert.deepEqual(reconcileReading('Requisitos: Excel\nDeseable: Excel', {
+  title: '', required: ['Excel'], desirable: [], duties: [],
+}).required, [])
 
 const today = '2026-12-07'
 const person: Person = {

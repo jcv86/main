@@ -68,7 +68,7 @@ export function MunicipalReading({ demo, apply }: {
       <div aria-live="polite" aria-busy={pending}>
         {result && reading && (
           <div className="mt-4 border-t border-slate-200 pt-4">
-            <p className="font-bold text-teal-900">{result.source === 'ai' ? 'Lectura con IA' : 'Lectura local'}</p>
+            <p className="font-bold text-teal-900">{result.source === 'ai' ? 'Lectura con IA y revisión local' : 'Lectura local'}</p>
             {result.message && <p className="mt-1 font-normal text-slate-600">{result.message}</p>}
             {fields.length ? (
               <>
