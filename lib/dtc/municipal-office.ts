@@ -1,4 +1,5 @@
 import { validDate, type settings, type situations } from './municipal-plan'
+import { assignCases, type TeamContext, type Transfer, type teamLoads } from './municipal-team'
 import { parseSkills } from './municipal-match'
 import { buildGuidance } from './municipal-guidance'
 import { validPractice, type Agreement } from './municipal-copilot'
@@ -26,7 +27,13 @@ export type Plan = {
   date: string
 }
 type FollowUp = { day: string; outcome: keyof typeof historyLabels; next: string; vacancy?: string; vacancyId?: string; agreement?: Agreement }
-export type Person = Plan & { code: string; created: string; history: FollowUp[] }
+export type Person = Plan & {
+  code: string
+  created: string
+  history: FollowUp[]
+  ownerId?: string
+  assignments?: { day: string; by: string; from?: string; to?: string }[]
+}
 export type Workshop = {
   id: string
   title: string
@@ -39,6 +46,7 @@ export type Workshop = {
 export type Office = { people: Person[]; workshops: Workshop[]; companies?: Company[]; vacancies?: Vacancy[] }
 export type Change =
   | VacancyChange
+  | { type: 'assign'; transfers: Transfer[] }
   | { type: 'guidance'; id: string; code: string; next: string; agreement: Agreement }
   | { type: 'profile'; code: string; role: string; skills: string[] }
   | { type: 'person'; code: string; plan: Plan }
@@ -64,7 +72,10 @@ export function endsFollowUp(outcome: Outcome) {
 }
 
 // Apply one intent to a freshly loaded revision. Never accept a replacement roster from the client.
-export function applyChange(office: Office, change: Change, today: string): Office | string {
+export function applyChange(office: Office, change: Change, today: string, team?: TeamContext): Office | string {
+  if (change.type === 'assign') {
+    return team ? assignCases(office, change.transfers, team, today) : 'Vuelve a cargar el equipo de tu oficina.'
+  }
   const { people, workshops } = office
   if (change.type === 'guidance') {
     const { code, id, agreement, next } = change
@@ -113,7 +124,8 @@ export function applyChange(office: Office, change: Change, today: string): Offi
     if (people.some(p => p.code === code)) return 'Este código ya tiene ficha. Búscalo en Beneficiarios.'
     if (!validDate(change.plan.date, today)) return 'El seguimiento debe ser hoy o más adelante.'
     const person = { ...change.plan, role, skills, code, created: today, history: [] }
-    return { ...office, people: [...people, person] }
+    const registered = { ...office, people: [...people, person] }
+    return team ? assignCases(registered, [{ code, ownerId: team.userId }], team, today) : registered
   }
   if (change.type === 'follow') {
     const person = people.find(p => p.code === change.code)
@@ -198,6 +210,6 @@ export function summarize(office: Office, today: string) {
 
 export type Report = ReturnType<typeof summarize>
 export type PanelData = { name: string; today: string; report: Report } & (
-  | { role: 'director' }
-  | { role: 'staff'; office: Office; revision: number; officeId: string; userId: string }
+  | { role: 'director'; loads: ReturnType<typeof teamLoads> }
+  | { role: 'staff'; team: TeamContext; office: Office; revision: number; officeId: string; userId: string }
 )

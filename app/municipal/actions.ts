@@ -13,6 +13,10 @@ const guidanceText = z.string().trim().min(4).max(400)
 const role = z.string().trim().max(80)
 const changeSchema = z.discriminatedUnion('type', [
   z.object({
+    type: z.literal('assign'),
+    transfers: z.array(z.object({ code, ownerId: z.uuid().nullable() })).min(1).max(500),
+  }),
+  z.object({
     type: z.literal('person'), code,
     plan: z.object({ setting: keys(settings), situation: keys(situations), role, skills: skills.optional(), date: z.iso.date() }),
   }),
@@ -55,7 +59,7 @@ export async function saveMunicipalChange(
   if (current.revision !== version.revision) return conflict
   const parsed = changeSchema.safeParse(change)
   if (!parsed.success) return { error: 'Revisa los datos ingresados.' }
-  const office = applyChange(current.office, parsed.data, current.today)
+  const office = applyChange(current.office, parsed.data, current.today, current.team)
   if (typeof office === 'string') return { error: office }
   const { data, error } = await createAdminClient().rpc('save_municipal_revision', {
     p_user: current.userId, p_office: current.officeId, p_revision: current.revision, p_records: office,

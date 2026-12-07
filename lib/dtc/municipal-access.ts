@@ -1,5 +1,6 @@
 import 'server-only'
 import { createAdminClient, createClient } from '@/lib/supabase/server'
+import { teamLoads, type TeamMember } from './municipal-team'
 import { chileDay, summarize, type Office, type PanelData } from './municipal-office'
 
 export async function readPanel(): Promise<PanelData | 'signed-out' | 'denied' | 'unavailable'> {
@@ -17,15 +18,29 @@ export async function readPanel(): Promise<PanelData | 'signed-out' | 'denied' |
     .eq('user_id', user.id).maybeSingle()
   if (result.error) return 'unavailable'
   const member = result.data
-  if (!member || !['staff', 'director'].includes(member.role)) return 'denied'
+  if (!member || !['staff', 'supervisor', 'director'].includes(member.role)) return 'denied'
   const office = Array.isArray(member.municipal_offices) ? member.municipal_offices[0] : member.municipal_offices
   if (!office) return 'denied'
   const records: Office = office.records
   const today = chileDay()
   const report = summarize(records, today)
-  if (member.role === 'director') return { role: 'director', name: office.name, today, report }
+  const roster = await admin.from('municipal_members')
+    .select('user_id, display_name, role')
+    .eq('office_id', office.id).in('role', ['staff', 'supervisor']).order('user_id')
+  if (roster.error || !roster.data) return 'unavailable'
+  const members: TeamMember[] = roster.data.map((row, index) => ({
+    id: row.user_id,
+    name: row.display_name?.trim() || 'Funcionario ' + String(index + 1).padStart(2, '0'),
+  }))
+  if (member.role === 'director') {
+    // Only the aggregate rows cross the server boundary. Never include account IDs or case records.
+    const loads = teamLoads(records, members, today).map((row, i) =>
+      ({ ...row, id: row.id === 'unassigned' ? row.id : 'member-' + i }))
+    return { role: 'director', name: office.name, today, report, loads }
+  }
+  if (!roster.data.some(row => row.user_id === user.id && row.role === member.role)) return 'denied'
   return {
-    role: 'staff', name: office.name, today, report, office: records,
+    role: 'staff', team: { members, userId: user.id, supervisor: member.role === 'supervisor' }, name: office.name, today, report, office: records,
     revision: office.revision, officeId: office.id, userId: user.id,
   }
 }

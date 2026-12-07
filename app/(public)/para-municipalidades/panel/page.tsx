@@ -8,16 +8,21 @@ export default async function OfficeExample({ searchParams }: { searchParams: Pr
   const { vista } = await searchParams
   const today = chileDay()
   const day = (offset: number) => new Date(Date.parse(today) + offset * 86400000).toISOString().slice(0, 10)
+  const members = [
+    { id: 'example', name: 'Paula Soto' },
+    { id: 'example-2', name: 'Diego Lagos' },
+    { id: 'example-3', name: 'Ana Vera' },
+  ]
   const people: Person[] = [
-    { code: 'OM-101', role: 'Auxiliar de bodega', skills: ['Inventario', 'Preparación de pedidos'], situation: 'apply', setting: 'fair', created: day(-12), date: day(-5),
+    { code: 'OM-101', ownerId: 'example', role: 'Auxiliar de bodega', skills: ['Inventario', 'Preparación de pedidos'], situation: 'apply', setting: 'fair', created: day(-12), date: day(-5),
       history: [{ day: day(-5), outcome: 'applied', next: day(-2) }] },
-    { code: 'OM-102', role: 'Asistente de ventas', skills: ['Atención al cliente', 'Caja'], situation: 'interview', setting: 'individual', created: day(-8), date: today,
+    { code: 'OM-102', ownerId: 'example', role: 'Asistente de ventas', skills: ['Atención al cliente', 'Caja'], situation: 'interview', setting: 'individual', created: day(-8), date: today,
       history: [{ day: day(-2), outcome: 'referred', next: today, vacancy: 'Comercio Litoral · Asistente de ventas', vacancyId: 'ventas' }] },
-    { code: 'OM-103', role: 'Administración', skills: ['Excel', 'Facturación'], situation: 'training', setting: 'workshop', created: day(-9), date: day(-3),
+    { code: 'OM-103', ownerId: 'example', role: 'Administración', skills: ['Excel', 'Facturación'], situation: 'training', setting: 'workshop', created: day(-9), date: day(-3),
       history: [{ day: day(-3), outcome: 'support', next: today }] },
-    { code: 'OM-104', role: 'Ayudante de cocina', situation: 'followup', setting: 'fair', created: day(-16), date: day(-14),
+    { code: 'OM-104', ownerId: 'example-2', role: 'Ayudante de cocina', situation: 'followup', setting: 'fair', created: day(-16), date: day(-14),
       history: [{ day: day(-14), outcome: 'applied', next: day(-8) }, { day: day(-8), outcome: 'interview', next: day(-1) }, { day: day(-1), outcome: 'hired', next: '' }] },
-    { code: 'OM-105', role: 'Recepción', skills: ['Atención al cliente'], situation: 'cv', setting: 'workshop', created: day(-9), date: day(-4),
+    { code: 'OM-105', ownerId: 'example-2', role: 'Recepción', skills: ['Atención al cliente'], situation: 'cv', setting: 'workshop', created: day(-9), date: day(-4),
       history: [{ day: day(-4), outcome: 'completed', next: day(3) }] },
     { code: 'OM-106', role: 'Operación de maquinaria', situation: 'apply', setting: 'individual', created: day(-6), date: day(-2),
       history: [{ day: day(-2), outcome: 'missed', next: day(1) }] },
@@ -39,6 +44,6 @@ export default async function OfficeExample({ searchParams }: { searchParams: Pr
     { id: 'interview', title: 'Práctica de entrevistas', date: today, capacity: 4, status: 'open',
       enrolled: ['OM-101', 'OM-102'], present: [] },
   ] }
-  return <MunicipalPanel showCopilot={vista === 'copiloto'} showCompanies={vista === 'vacantes'} initial={{ role: 'staff', name: 'Oficina de ejemplo', office, today,
-    report: summarize(office, today), revision: 0, officeId: 'example', userId: 'example' }} />
+  return <MunicipalPanel showTeam={vista === 'equipo'} showCopilot={vista === 'copiloto'} showCompanies={vista === 'vacantes'} initial={{ role: 'staff', name: 'Oficina de ejemplo', office, today,
+    team: { members, userId: 'example', supervisor: true }, report: summarize(office, today), revision: 0, officeId: 'example', userId: 'example' }} />
 }

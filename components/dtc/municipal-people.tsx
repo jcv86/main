@@ -3,6 +3,7 @@ import { CalendarDays, Search } from 'lucide-react'
 import { settings, situations } from '@/lib/dtc/municipal-plan'
 import { compareProfile, parseSkills } from '@/lib/dtc/municipal-match'
 import { displayDay, dueDate, endsFollowUp, historyLabels, milestones, vacancyState, type Change, type Office, type Outcome, type Person } from '@/lib/dtc/municipal-office'
+import { ownerOf, type TeamContext } from '@/lib/dtc/municipal-team'
 import { SkillsField } from './municipal-plan'
 
 const filters = ['Todos', 'Vencidos', 'Para hoy', 'Próximos', 'Cerrados'] as const
@@ -46,8 +47,59 @@ function FollowUpForm({ person, today, commit }: {
 
 type ProfileDraft = { role: string; skillsText: string }
 
-export function MunicipalPeople({ office, today, initialCode, commit, add, openVacancy }: {
+function memberName(team: TeamContext, id?: string) {
+  if (!id) return 'Sin responsable'
+  return team.members.find(member => member.id === id)?.name || 'Integrante anterior'
+}
+
+function CaseAssignment({ person, team, commit }: {
+  person: Person; team: TeamContext; commit: (change: Change) => Promise<boolean>
+}) {
+  const owner = ownerOf(person, team.members)
+  const [target, setTarget] = useState(owner ?? '')
+  const canClaim = !owner && team.members.some(member => member.id === team.userId)
+  const assign = (ownerId: string | null) => commit({ type: 'assign', transfers: [{ code: person.code, ownerId }] })
+  return (
+    <section aria-label="Responsable de la ficha" className="mt-3 rounded-xl bg-slate-50 p-3 text-sm">
+      <p className="break-words">{owner && <strong>Responsable · </strong>}{memberName(team, owner)}</p>
+      {dueDate(person) && team.supervisor && team.members.length > 0 && (
+        <form className="mt-2 flex flex-wrap gap-2" onSubmit={event => {
+          event.preventDefault()
+          if (target !== (owner ?? '')) void assign(target || null)
+        }}>
+          <select aria-label="Nuevo responsable" value={target} onChange={event => setTarget(event.target.value)}
+            className="min-h-11 min-w-0 flex-1 basis-40 rounded-lg border border-slate-400 bg-white px-2 text-base">
+            <option value="">Sin responsable</option>
+            {team.members.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}
+          </select>
+          <button disabled={target === (owner ?? '')} className="min-h-11 rounded-lg bg-teal-800 px-3 font-bold text-white disabled:opacity-50">
+            {!owner ? 'Asignar' : target ? 'Transferir' : 'Liberar ficha'}
+          </button>
+        </form>
+      )}
+      {dueDate(person) && !team.supervisor && canClaim && (
+        <button type="button" onClick={() => void assign(team.userId)} className="min-h-11 font-bold text-teal-800 underline underline-offset-4">Asignarme esta ficha</button>
+      )}
+      {Boolean(person.assignments?.length) && (
+        <details>
+          <summary className="cursor-pointer py-3 font-semibold text-teal-800">Historial de asignaciones</summary>
+          <ol className="max-h-48 space-y-2 overflow-auto text-slate-700">
+            {person.assignments?.map(({ day, by, from, to }, index) => (
+              <li key={index} className="break-words">
+                <strong>{displayDay(day)}</strong> · Registró {memberName(team, by)}
+                <p>{memberName(team, from)} → {memberName(team, to)}</p>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+    </section>
+  )
+}
+
+export function MunicipalPeople({ office, team, today, initialCode, commit, add, openVacancy }: {
   office: Office; today: string; initialCode: string; commit: (change: Change) => Promise<boolean>; add: () => void
+  team: TeamContext
   openVacancy: (id: string, code: string) => void
 }) {
   const { people, companies = [], vacancies = [] } = office
@@ -123,6 +175,7 @@ export function MunicipalPeople({ office, today, initialCode, commit, add, openV
             {visible.map(p => {
               const last = p.history.at(-1)
               const due = dueDate(p)
+              const owner = ownerOf(p, team.members)
               return (
                 <li key={p.code}>
                   <button className="flex w-full items-center justify-between gap-3 whitespace-normal border-l-4 border-transparent px-4 py-4 text-left hover:bg-slate-50 aria-pressed:border-teal-700 aria-pressed:bg-teal-50"
@@ -132,6 +185,7 @@ export function MunicipalPeople({ office, today, initialCode, commit, add, openV
                     }}>
                     <span className="min-w-0">
                       <strong className="block break-words text-sm">{p.code} · {p.role || 'Por definir'}</strong>
+                      <span className="mt-1 block break-words text-xs font-medium text-teal-800">{owner && 'Responsable · '}{memberName(team, owner)}</span>
                       <span className="mt-1 block text-xs text-slate-600">{last ? historyLabels[last.outcome] : 'Ficha registrada'}</span>
                       {drafts[p.code] && <span className="mt-1 block text-xs font-semibold text-teal-800">Perfil en edición</span>}
                     </span>
@@ -148,6 +202,7 @@ export function MunicipalPeople({ office, today, initialCode, commit, add, openV
         {current && <article id="detalle-ficha" className="min-w-0 scroll-mt-20 rounded-2xl bg-white p-5 text-slate-950 sm:p-6">
           <p className="text-sm font-semibold text-teal-800">{current.code} · {settings[current.setting].label}</p>
           <h3 className="mt-2 break-words text-xl font-bold">{current.role || 'Cargo por definir'}</h3>
+          <CaseAssignment key={current.code + ':' + current.ownerId} person={current} team={team} commit={commit} />
           {draft ? (
             <form key={current.code} className="mt-4 rounded-xl bg-slate-50 p-3" onSubmit={event => {
               event.preventDefault()
