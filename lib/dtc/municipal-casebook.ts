@@ -1,6 +1,6 @@
 import { adaptivePlans } from './municipal-adaptive'
 import { caseEvents } from './municipal-case-events'
-import { actionLabels, interventionCatalog } from './municipal-interventions'
+import { actionLabels, interventionCatalog, type InterventionAction, type InterventionNeed } from './municipal-interventions'
 import { historyLabels, type Office } from './municipal-office'
 import { situations } from './municipal-plan'
 import { retentionStatus } from './municipal-retention'
@@ -13,11 +13,14 @@ export type CaseEvent = {
 }
 export type CaseTarget = 'people' | 'plans' | 'interventions'
 export type BriefItem = {
+  kind?: 'help' | 'portal' | 'waiting' | 'retention' | 'approved' | 'review' | 'dismissed' | 'agreement' | 'delivery' | 'follow' | 'milestone' | 'result'
+  action?: InterventionAction
+  need?: InterventionNeed
   label: string; text: string; eventId?: string; target?: CaseTarget; date?: string; priority?: boolean
 }
 export type Casebook = {
   code: string; owner: string; role: string; skills: string[]; goal: string; state: string
-  created: string; events: CaseEvent[]; summary: BriefItem[]
+  created: string; events: CaseEvent[]; summary: BriefItem[]; pending?: BriefItem[]
 }
 
 // Staff-only read model. Each summary is rebuilt from the current revision, never persisted as an assessment.
@@ -45,14 +48,14 @@ export function buildCasebook(office: Office, code: string, today: string, team:
   const delivery = updates.find(u => u.kind === 'completed' && u.target === target)
   const help = !closed && !delivery && pending.find(u => u.kind === 'help' && u.target === target)
   if (help) {
-    add({ label: 'Solicitud de apoyo', text: 'La persona pidió ayuda con la tarea vigente. Revisa el aviso y acuerden cómo resolver la dificultad.',
+    add({ kind: 'help', label: 'Solicitud de apoyo', text: 'La persona pidió ayuda con la tarea vigente. Revisa el aviso y acuerden cómo resolver la dificultad.',
       eventId: 'portal-' + help.id, target: 'people', priority: true })
   } else if (pending.length) {
     const update = pending.at(-1)!
     const text = update.kind === 'completed' ? 'La persona informó que completó la tarea. Falta revisar la evidencia.'
       : update.kind === 'help' ? 'Hay una solicitud de ayuda sin revisar. Confirma si todavía necesita apoyo.'
       : 'La persona manifestó interés en ' + (update.kind === 'vacancy' ? 'una vacante.' : 'un taller.')
-    add({ label: 'Portal · ' + pending.length + (pending.length === 1 ? ' aviso pendiente' : ' avisos pendientes'),
+    add({ kind: 'portal', label: 'Portal · ' + pending.length + (pending.length === 1 ? ' aviso pendiente' : ' avisos pendientes'),
       text, eventId: 'portal-' + update.id, target: 'people' })
   }
 
@@ -62,7 +65,7 @@ export function buildCasebook(office: Office, code: string, today: string, team:
   if (waiting.length) {
     const row = waiting[0]
     const unknown = row.result?.outcome === 'unknown' && row.result.day <= today
-    add({ label: unknown ? 'Resultado sin confirmar' : row.due < today ? 'Verificación vencida' : 'Intervención en seguimiento',
+    add({ kind: 'waiting', action: row.action, need: row.need, label: unknown ? 'Resultado sin confirmar' : row.due < today ? 'Verificación vencida' : 'Intervención en seguimiento',
       text: '«' + actionLabels[row.action] + '». Verifica la meta «' + interventionCatalog[row.need].goal + '».' +
         (waiting.length > 1 ? ' Hay ' + (waiting.length - 1) + ' más por revisar.' : ''),
       date: row.due, priority: row.due < today, target: 'interventions', eventId: (unknown ? 'result-' : 'int-') + row.id })
@@ -74,12 +77,12 @@ export function buildCasebook(office: Office, code: string, today: string, team:
     const latest = events.find(e => e.id.startsWith('retention-'))
     if (check) {
       const date = check.retry || check.date
-      add({ label: 'Permanencia · ' + check.checkpoint + ' días', date, priority: date <= today,
+      add({ kind: 'retention', label: 'Permanencia · ' + check.checkpoint + ' días', date, priority: date <= today,
         text: check.retry ? 'No hubo respuesta. Reintenta el contacto para confirmar la continuidad laboral.'
           : 'Verifica si la persona continúa en el mismo empleo al cumplir este plazo.',
         target: 'people', eventId: latest?.id ?? origin })
     } else if (latest) {
-      add({ label: 'Permanencia', text: ended ? 'Se confirmó el término de la relación laboral.' : 'Continuidad confirmada a 30, 60 y 90 días.',
+      add({ kind: 'retention', label: 'Permanencia', text: ended ? 'Se confirmó el término de la relación laboral.' : 'Continuidad confirmada a 30, 60 y 90 días.',
         eventId: latest.id })
     }
   }
@@ -87,7 +90,7 @@ export function buildCasebook(office: Office, code: string, today: string, team:
   if (!closed) {
     const plan = adaptivePlans(office, today, code)[0]
     if (plan?.status === 'approved' && plan.active?.action) {
-      add({ label: 'Acción aprobada', text: actionLabels[plan.active.action] + '. Falta confirmar su realización.',
+      add({ kind: 'approved', action: plan.active.action, need: plan.active.proposal.need, label: 'Acción aprobada', text: actionLabels[plan.active.action] + '. Falta confirmar su realización.',
         date: plan.active.date, priority: !!plan.active.date && plan.active.date <= today,
         eventId: 'plan-' + plan.active.id, target: 'plans' })
     } else if (plan?.status === 'review' && plan.proposal) {
@@ -95,22 +98,22 @@ export function buildCasebook(office: Office, code: string, today: string, team:
       const reference = plan.active ? 'plan-' + plan.active.id : help ? 'portal-' + help.id
         : proposal.source === 'result' ? events.find(e => e.id.startsWith('result-'))?.id
         : delivery ? 'portal-' + delivery.id : proposal.source === 'signal' ? undefined : origin
-      add({ label: plan.active ? 'Ajuste por aprobar' : 'Propuesta para revisar',
+      add({ kind: 'review', action: proposal.action, need: proposal.need, label: plan.active ? 'Ajuste por aprobar' : 'Propuesta para revisar',
         text: actionLabels[proposal.action] + '. ' + (plan.active ? 'Hay nuevos antecedentes desde la aprobación anterior.' : proposal.reason),
         date: proposal.date, target: 'plans', eventId: reference })
     } else if (plan?.status === 'dismissed') {
       const review = person.planReviews?.filter(r => r.day <= today).at(-1)
-      add({ label: 'Propuesta descartada', text: 'El orientador puede reconsiderar la propuesta con la persona.',
+      add({ kind: 'dismissed', label: 'Propuesta descartada', text: 'El orientador puede reconsiderar la propuesta con la persona.',
         target: 'plans', eventId: review && 'plan-' + review.id })
     }
   }
   if (!closed && last?.agreement) {
-    add({ label: delivery ? 'Entrega informada' : 'Compromiso vigente',
+    add({ kind: delivery ? 'delivery' : 'agreement', label: delivery ? 'Entrega informada' : 'Compromiso vigente',
       text: last.agreement.skill + ' · ' + last.agreement.proof, date: next, priority: !delivery && next <= today,
       eventId: origin, target: 'people' })
   } else {
     const description = last ? historyLabels[last.outcome] + (last.vacancy ? ' · ' + last.vacancy : '') : 'Primera atención pendiente'
-    add({ label: closed ? 'Último hito laboral' : next < today ? 'Seguimiento vencido' : 'Próximo seguimiento',
+    add({ kind: closed ? 'milestone' : 'follow', label: closed ? 'Último hito laboral' : next < today ? 'Seguimiento vencido' : 'Próximo seguimiento',
       text: description + (closed ? '.' : '. ' + (last?.outcome === 'missed' ? 'Confirma la vía de contacto.' :
         last?.outcome === 'support' ? 'Revisa el apoyo solicitado.' : 'Revisa el avance con la persona.')),
       eventId: origin, target: 'people', ...(closed ? {} : { date: next, priority: next <= today }) })
@@ -118,15 +121,30 @@ export function buildCasebook(office: Office, code: string, today: string, team:
 
   const milestone = history.slice().reverse().find(h => ['applied', 'interview', 'referred', 'ended'].includes(h.outcome))
   if (!closed && milestone && milestone !== last) {
-    add({ label: 'Último hito laboral', text: historyLabels[milestone.outcome] + (milestone.vacancy ? ' · ' + milestone.vacancy : ''),
+    add({ kind: 'milestone', label: 'Último hito laboral', text: historyLabels[milestone.outcome] + (milestone.vacancy ? ' · ' + milestone.vacancy : ''),
       eventId: 'history-' + person.history.lastIndexOf(milestone) })
   }
   const resolved = actions.flatMap(row => row.result && row.result.day <= today && row.result.outcome !== 'unknown'
     ? [{ row, result: row.result }] : []).sort((a, b) => a.result.day.localeCompare(b.result.day)).at(-1)
   if (resolved) {
-    add({ label: 'Última intervención evaluada', text: actionLabels[resolved.row.action] + ' · ' +
+    add({ kind: 'result', label: 'Última intervención evaluada', text: actionLabels[resolved.row.action] + ' · ' +
       (resolved.result.outcome === 'achieved' ? 'Meta lograda dentro del plazo.' : 'Meta no lograda dentro del plazo.'),
       eventId: 'result-' + resolved.row.id })
+  }
+  // The executive view groups notices and outcome checks. Keep every individual source available for queries.
+  const tasks: BriefItem[] = summary.filter(item => item.target && item.kind !== 'dismissed' &&
+    item.kind !== 'milestone' && item.kind !== 'waiting' && item.kind !== 'portal' && item.kind !== 'help')
+  for (const update of pending) {
+    const urgent = help && update.id === help.id
+    tasks.push({ kind: urgent ? 'help' : 'portal', label: urgent ? 'Solicitud de apoyo' : 'Aviso sin revisar',
+      text: update.label, target: 'people', eventId: 'portal-' + update.id, priority: !!urgent })
+  }
+  for (const row of waiting) {
+    const unknown = row.result?.outcome === 'unknown' && row.result.day <= today
+    tasks.push({ kind: 'waiting', action: row.action, need: row.need, date: row.due, priority: row.due < today,
+      label: unknown ? 'Resultado sin confirmar' : row.due < today ? 'Verificación vencida' : 'En seguimiento',
+      text: actionLabels[row.action] + '. Verifica la meta «' + interventionCatalog[row.need].goal + '».',
+      target: 'interventions', eventId: (unknown ? 'result-' : 'int-') + row.id })
   }
   const firstFuture = person.profileHistory?.find(row => row.day > today)
   const transfer = person.assignments?.find(row => row.day > today)
@@ -136,6 +154,7 @@ export function buildCasebook(office: Office, code: string, today: string, team:
     role: firstFuture?.previousRole ?? person.role, skills: [...(firstFuture?.previousSkills ?? person.skills ?? [])],
     goal: situations[person.situation].label, state: ended ? 'Empleo finalizado' : hired ? 'Contratación registrada'
       : closed ? 'Atención cerrada' : 'En orientación',
+    pending: tasks.sort((a, b) => Number(!!b.priority) - Number(!!a.priority) || (a.date ?? '').localeCompare(b.date ?? '')),
     events, summary: summary.sort((a, b) => Number(!!b.priority) - Number(!!a.priority)),
   }
 }

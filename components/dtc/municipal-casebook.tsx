@@ -1,5 +1,6 @@
 import { useId, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, CalendarDays, Search } from 'lucide-react'
+import { MunicipalAdvisorChat } from './municipal-advisor-chat'
 import type { Casebook, CaseTarget } from '@/lib/dtc/municipal-casebook'
 import { normalizeTerm } from '@/lib/dtc/municipal-match'
 import { displayDay } from '@/lib/dtc/municipal-office'
@@ -112,6 +113,8 @@ function CasebookView({ book, today, open, demo }: Props) {
         {demo && <p className="mt-3 text-xs text-teal-200">Demostración con datos ficticios.</p>}
       </header>
 
+      <MunicipalAdvisorChat book={book} today={today} open={open} showSource={showSource} />
+
       <section className="rounded-2xl bg-white p-5 text-slate-950 sm:p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4">
           <h3 className="text-xl font-bold tracking-tight">Resumen ejecutivo</h3>
@@ -204,7 +207,7 @@ function CasebookView({ book, today, open, demo }: Props) {
                       className={'scroll-mt-20 rounded-xl bg-white p-4 text-slate-950 sm:p-5 ' + (active ? 'ring-2 ring-teal-300 ring-offset-2 ring-offset-[#080e20]' : '')}>
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-xs font-bold text-teal-800">{categories[event.kind]}</p>
-                        {active && <span className="rounded-lg bg-teal-100 px-2 py-1 text-xs font-semibold text-teal-950">Origen del resumen</span>}
+                        {active && <span className="rounded-lg bg-teal-100 px-2 py-1 text-xs font-semibold text-teal-950">Hito consultado</span>}
                       </div>
                       <h5 className="mt-1 text-base font-bold">{event.title}</h5>
                       {event.details.length > 0 && <ul className="mt-2 space-y-1 text-slate-700">
@@ -213,7 +216,7 @@ function CasebookView({ book, today, open, demo }: Props) {
                       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 border-t border-slate-200 pt-3">
                         <Source event={event} />
                         {active && <button type="button" className={link} onClick={() => focus(origin.current)}>
-                          <ArrowLeft size={15} aria-hidden />Volver al resumen
+                          <ArrowLeft size={15} aria-hidden />Volver a la consulta
                         </button>}
                       </div>
                     </article>
