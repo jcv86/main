@@ -70,7 +70,7 @@ function Outcomes({ data }: { data: ImpactMonth }) {
           <div className={card}>
             <h4 className="font-semibold">Inserción de nuevos registros</h4>
             <p className="my-2 text-2xl font-bold">{percent(data.inserted, data.registered)}</p>
-            <p>{data.inserted} de {data.registered} personas inscritas en el mes lograron un empleo hasta la fecha de corte.</p>
+            <p>{data.registered ? 'Con empleo registrado al corte · ' + data.inserted + ' de ' + data.registered + ' en el grupo inscrito este mes.' : 'No se registraron nuevas fichas en este mes.'}</p>
           </div>
           <div className={card}>
             <h4 className="font-semibold">Tiempo hasta la contratación</h4>
@@ -81,12 +81,14 @@ function Outcomes({ data }: { data: ImpactMonth }) {
           <div className={card}>
             <h4 className="font-semibold">Asistencia a talleres</h4>
             <p className="my-2 text-2xl font-bold">{percent(data.attended, data.enrolled)}</p>
-            <p>{data.attended} asistencias de {data.enrolled} inscripciones en {data.workshops} talleres finalizados en el mes. Cada inscripción cuenta por separado.</p>
+            <p>{data.enrolled ? 'Asistencias · ' + data.attended + ' de ' + data.enrolled + '. Talleres finalizados · ' + data.workshops + '. Cada inscripción cuenta por separado.' : 'Sin inscripciones en talleres finalizados este mes.'}</p>
           </div>
         </div>
         <div className="mt-3 break-inside-avoid rounded-xl bg-teal-50 p-4 text-teal-950">
           <h4 className="font-bold">Contratación entre 1 y 90 días después del taller</h4>
-          <p className="mt-1 font-semibold">{percent(data.afterWorkshop, data.eligibleParticipants)} · {data.afterWorkshop} de {data.eligibleParticipants} participantes con 90 días de observación</p>
+          <p className="mt-1 font-semibold">{data.eligibleParticipants
+            ? percent(data.afterWorkshop, data.eligibleParticipants) + ' · ' + data.afterWorkshop + ' de ' + data.eligibleParticipants + ' con 90 días de observación'
+            : 'Sin participantes que cumplan los criterios de observación al corte.'}</p>
           <p className="mt-2">Se cuenta a cada persona desde su primera asistencia del mes, si aún no tenía empleo registrado ese día y ya transcurrieron 90 días. Esta relación por sí sola no demuestra que el taller causara la contratación.</p>
         </div>
         {!!data.sessions?.length && <details className="mt-3">
@@ -110,10 +112,13 @@ function Outcomes({ data }: { data: ImpactMonth }) {
             return (
               <div key={row.checkpoint} className={card}>
                 <h4 className="font-semibold">A los {row.checkpoint} días</h4>
-                <p className="mt-2 text-2xl font-bold">{percent(row.retained, confirmed)}</p>
-                <p className="mb-3 text-slate-600">{row.retained} continúan de {confirmed} con resultado confirmado</p>
+                <p className="mt-2 text-2xl font-bold">{confirmed ? percent(row.retained, confirmed) : row.eligible ? 'Por confirmar' : 'Sin controles'}</p>
+                <p className="mb-3 text-slate-600">{confirmed
+                  ? 'En el mismo empleo · ' + row.retained + ' de ' + confirmed + ' con resultado confirmado'
+                  : row.eligible ? 'Hay controles exigibles, todavía sin resultados confirmados.'
+                    : data.hires ? 'Ninguna contratación del mes ha alcanzado este plazo.' : 'Sin contrataciones en el mes seleccionado.'}</p>
                 <dl className="space-y-1 border-t border-slate-200 pt-3 tabular-nums">
-                  <div className="flex flex-wrap justify-between gap-2"><dt>Cobertura</dt><dd className="font-bold">{percent(confirmed, row.eligible)} ({confirmed}/{row.eligible})</dd></div>
+                  <div className="flex flex-wrap justify-between gap-2"><dt>Cobertura</dt><dd className="font-bold">{row.eligible ? percent(confirmed, row.eligible) + ' (' + confirmed + '/' + row.eligible + ')' : 'No aplica'}</dd></div>
                   <div className="flex justify-between gap-2"><dt>Empleo terminado</dt><dd>{row.ended}</dd></div>
                   <div className="flex justify-between gap-2"><dt>Sin contacto</dt><dd>{row.unreachable}</dd></div>
                   <div className="flex justify-between gap-2"><dt>Pendientes</dt><dd>{row.pending}</dd></div>
