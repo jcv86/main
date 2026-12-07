@@ -72,7 +72,10 @@ export async function saveMunicipalChange(
   if (current.revision !== version.revision) return conflict
   const parsed = changeSchema.safeParse(change)
   if (!parsed.success) return { error: 'Revisa los datos ingresados.' }
-  const office = applyChange(current.office, parsed.data, current.today, current.team)
+  const intent = parsed.data.type === 'retention'
+    ? { ...parsed.data, checkpoint: parsed.data.checkpoint }
+    : parsed.data
+  const office = applyChange(current.office, intent, current.today, current.team)
   if (typeof office === 'string') return { error: office }
   const { data, error } = await createAdminClient().rpc('save_municipal_revision', {
     p_user: current.userId, p_office: current.officeId, p_revision: current.revision, p_records: office,
