@@ -1,5 +1,5 @@
 import { normalizeTerm, parseSkills } from './municipal-match'
-import type { Office } from './municipal-office'
+import type { Office, Person } from './municipal-office'
 import { validDate } from './municipal-plan'
 
 export type Company = { id: string; name: string; sector: string }
@@ -100,7 +100,9 @@ export function changeVacancies(office: Office, change: VacancyChange, today: st
   if (stage !== 'hired' && !validDate(next, today)) return 'Indica la fecha del próximo seguimiento.'
   const referral: Referral = { code: person.code, day: prior?.day ?? today, stage }
   const referrals = prior ? vacancy.referrals.map(r => r === prior ? referral : r) : [...vacancy.referrals, referral]
-  const event = { day: today, outcome: stage, next, vacancyId: vacancy.id, vacancy: company.name + ' · ' + vacancy.title }
+  const event: Person['history'][number] = {
+    day: today, outcome: stage, next, vacancyId: vacancy.id, vacancy: company.name + ' · ' + vacancy.title,
+  }
   const updated = { ...person, history: [...person.history, event] }
   return { ...office, vacancies: replace({ ...vacancy, referrals }), people: office.people.map(p => p === person ? updated : p) }
 }
