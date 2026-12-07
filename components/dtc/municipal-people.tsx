@@ -183,16 +183,22 @@ export function MunicipalPeople({ office, today, initialCode, commit, add, openV
               {v.title} · {companies.find(c => c.id === v.companyId)?.name}
             </button>)}
           </div>}
-          <p className="mt-3 text-sm leading-6">{situations[current.situation].action}</p>
+          <p className="mt-3 text-sm leading-6">{current.history.at(-1)?.agreement?.practice ?? situations[current.situation].action}</p>
           <h4 className="mb-2 mt-5 flex items-center gap-2 font-bold"><CalendarDays size={17} aria-hidden /> Historial</h4>
           <ol className="max-h-56 space-y-2 overflow-auto text-sm text-slate-700">
             <li>{displayDay(current.created)} · Ficha registrada · Revisar el {displayDay(current.date)}</li>
-            {current.history.map(({ day, outcome, next, vacancy, vacancyId }, i) => <li key={i} className="break-words">
+            {current.history.map(({ day, outcome, next, vacancy, vacancyId, agreement }, i) => <li key={i} className="break-words">
               {displayDay(day)} · {historyLabels[outcome]}{next && ' · Revisar el ' + displayDay(next)}
               {vacancy && (vacancyId ? (
                 <button type="button" className="block min-h-11 max-w-full whitespace-normal break-words text-left font-semibold text-teal-800 underline underline-offset-4"
                   onClick={() => openVacancy(vacancyId, current.code)}>{vacancy}</button>
               ) : <span className="block">{vacancy}</span>)}
+              {agreement && <div className="space-y-1 rounded-lg bg-teal-50 p-3 leading-6">
+                <p><strong>{agreement.skill} · </strong>{agreement.practice}</p>
+                <p><strong>Evidencia · </strong>{agreement.proof}</p>
+                <p><strong>Formación · </strong>{agreement.training}</p>
+                {agreement.workshopId && <p>Taller acordado · {office.workshops.find(w => w.id === agreement.workshopId)?.title}</p>}
+              </div>}
             </li>)}
           </ol>
           {dueDate(current) && <div hidden={Boolean(draft)}>

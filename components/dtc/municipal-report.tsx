@@ -11,6 +11,7 @@ export function MunicipalReport({ report, name, today, demo }: {
   const groups: [string, [string, number | string][]][] = [
     ['Atención y seguimiento', [
       ['Personas registradas', report.people], ['Con contacto efectivo', report.contacted],
+      ['Con acción acordada para una vacante', report.planned],
       ['Tarea completada', report.tasks], ['Requieren apoyo ahora', report.support],
       ['Seguimientos abiertos', report.open], ['Vencidos', report.overdue], ['Para hoy', report.due],
     ]],

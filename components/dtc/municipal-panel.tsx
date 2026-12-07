@@ -17,12 +17,12 @@ type Save = (
   version: { officeId: string; userId: string; revision: number }, change: Change
 ) => Promise<{ data: PanelData } | { error: string; reload?: boolean }>
 
-export function MunicipalPanel({ initial, saveAction, showCompanies = false }: { initial: PanelData; saveAction?: Save; showCompanies?: boolean }) {
+export function MunicipalPanel({ initial, saveAction, showCompanies = false, showCopilot = false }: { initial: PanelData; saveAction?: Save; showCompanies?: boolean; showCopilot?: boolean }) {
   const demo = !saveAction
   const [data, setData] = useState(initial)
-  const [view, setView] = useState<View>(initial.role === 'director' ? 'report' : showCompanies ? 'companies' : 'people')
-  const [newCode, setNewCode] = useState('')
-  const [vacancyId, setVacancyId] = useState('')
+  const [view, setView] = useState<View>(initial.role === 'director' ? 'report' : showCompanies || showCopilot ? 'companies' : 'people')
+  const [newCode, setNewCode] = useState(showCopilot ? 'OM-101' : '')
+  const [vacancyId, setVacancyId] = useState(showCopilot ? 'bodega' : '')
   const vacancy = data.role === 'staff' ? data.office.vacancies?.find(v => v.id === vacancyId) : undefined
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<{ message: string; error?: boolean; reload?: boolean }>()
@@ -132,9 +132,9 @@ export function MunicipalPanel({ initial, saveAction, showCompanies = false }: {
             {view === 'people' && <div className="print:hidden"><MunicipalPeople office={data.office} today={today} initialCode={newCode}
               commit={commit} add={() => navigate('add')} openVacancy={(id, code) => navigate('companies', code, id)} /></div>}
             {view === 'companies' && <div className="print:hidden">
-              {vacancy ? <MunicipalVacancy key={vacancy.id} vacancy={vacancy} office={data.office} today={today}
+              {vacancy ? <MunicipalVacancy demo={demo} key={vacancy.id} vacancy={vacancy} office={data.office} today={today}
                 initialCode={newCode} commit={commit} goBack={() => navigate('companies')} openPerson={code => navigate('people', code)} />
-                : <MunicipalCompanies office={data.office} today={today} commit={commit} openVacancy={id => navigate('companies', '', id)} />}
+                : <MunicipalCompanies demo={demo} office={data.office} today={today} commit={commit} openVacancy={id => navigate('companies', '', id)} />}
             </div>}
             {view === 'workshops' && <div className="print:hidden"><MunicipalWorkshops office={data.office} today={today} commit={commit} /></div>}
             {view === 'add' && <MunicipalPlan busy={busy} officeDay={today} register={(code, plan) => void commit({ type: 'person', code, plan })} />}

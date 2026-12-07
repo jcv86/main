@@ -13,6 +13,8 @@ export type Vacancy = {
   deadline: string
   capacity: number
   skills: string[]
+  desirable?: string[]
+  duties?: string[]
   status: 'open' | 'closed'
   referrals: Referral[]
 }
@@ -66,10 +68,17 @@ export function changeVacancies(office: Office, change: VacancyChange, today: st
     if (!Number.isInteger(capacity) || capacity < 1 || capacity > 500) return 'Indica entre 1 y 500 puestos.'
     const skills = parseSkills(change.skills.join(','))
     if (!skills.length || skills.length > 15 || skills.some(s => s.length > 60)) return 'Indica de 1 a 15 competencias de hasta 60 caracteres cada una.'
+    const desirable = parseSkills((change.desirable ?? []).join(','))
+    const duties = (change.duties ?? []).map(line => line.trim()).filter(Boolean)
+    if (desirable.length > 15 || desirable.some(s => s.length > 60) ||
+      parseSkills([...skills, ...desirable].join(',')).length !== skills.length + desirable.length) {
+      return 'Revisa las competencias deseables y evita repetir las obligatorias.'
+    }
+    if (duties.length > 6 || duties.some(line => !validLabel(line, 180))) return 'Revisa las funciones del cargo.'
     if (vacancies.some(v => v.companyId === companyId && vacancyState(v, today) === 'Abierta'
       && normalizeTerm(v.title) === normalizeTerm(title) && normalizeTerm(v.location) === normalizeTerm(location)
       && v.deadline === deadline)) return 'Ya hay una vacante abierta para este cargo, lugar y plazo.'
-    const vacancy: Vacancy = { id: crypto.randomUUID(), companyId, title, location, deadline, capacity, skills, status: 'open', referrals: [] }
+    const vacancy: Vacancy = { id: crypto.randomUUID(), companyId, title, location, deadline, capacity, skills, desirable, duties, status: 'open', referrals: [] }
     return { ...office, vacancies: [...vacancies, vacancy] }
   }
 

@@ -57,6 +57,7 @@ export default function MunicipalitiesPage() {
               <span className="sr-only"> (abre otra pestaña)</span>
             </Link>
             <Link href="/para-municipalidades/panel?vista=vacantes" className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-300 underline underline-offset-4">Probar empresas, vacantes y derivaciones</Link>
+            <Link href="/para-municipalidades/panel?vista=copiloto#vacancy-person" className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-300 underline underline-offset-4">Probar el copiloto de orientación</Link>
           </div>
         </section>
       </div>

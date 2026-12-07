@@ -27,16 +27,18 @@ export default async function OfficeExample({ searchParams }: { searchParams: Pr
     { id: 'comercio', name: 'Comercio Litoral', sector: 'Comercio minorista' },
   ], vacancies: [
     { id: 'bodega', companyId: 'logistica', title: 'Auxiliar de bodega', location: 'Santiago · Presencial',
+      duties: ['Preparar pedidos y registrar movimientos de stock.'], desirable: ['Manejo de transpaleta'],
       deadline: day(10), capacity: 2, skills: ['Inventario', 'Preparación de pedidos', 'Excel'], status: 'open', referrals: [] },
     { id: 'ventas', companyId: 'comercio', title: 'Asistente de ventas', location: 'Santiago · Presencial',
       deadline: day(6), capacity: 1, skills: ['Atención al cliente', 'Caja'], status: 'open',
       referrals: [{ code: 'OM-102', day: day(-2), stage: 'referred' }] },
   ], workshops: [
+    { id: 'excel', title: 'Excel para inventario', date: day(2), capacity: 8, status: 'open', enrolled: [], present: [] },
     { id: 'cv', title: 'CV para atención al público', date: day(-4), capacity: 8, status: 'finished',
       enrolled: ['OM-102', 'OM-103', 'OM-105'], present: ['OM-102', 'OM-105'] },
     { id: 'interview', title: 'Práctica de entrevistas', date: today, capacity: 4, status: 'open',
       enrolled: ['OM-101', 'OM-102'], present: [] },
   ] }
-  return <MunicipalPanel showCompanies={vista === 'vacantes'} initial={{ role: 'staff', name: 'Oficina de ejemplo', office, today,
+  return <MunicipalPanel showCopilot={vista === 'copiloto'} showCompanies={vista === 'vacantes'} initial={{ role: 'staff', name: 'Oficina de ejemplo', office, today,
     report: summarize(office, today), revision: 0, officeId: 'example', userId: 'example' }} />
 }

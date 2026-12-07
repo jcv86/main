@@ -9,6 +9,7 @@ import { settings, situations } from '@/lib/dtc/municipal-plan'
 const keys = <T extends object>(obj: T) => z.enum(Object.keys(obj) as [keyof T & string, ...(keyof T & string)[]])
 const code = z.string().trim().max(12)
 const skills = z.array(z.string().trim().min(1).max(60)).max(15)
+const guidanceText = z.string().trim().min(4).max(400)
 const role = z.string().trim().max(80)
 const changeSchema = z.discriminatedUnion('type', [
   z.object({
@@ -19,7 +20,15 @@ const changeSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('company'), name: z.string().trim().max(100), sector: z.string().trim().max(80) }),
   z.object({
     type: z.literal('vacancy'), companyId: z.uuid(), title: z.string().trim().max(80), skills: skills.min(1),
+    desirable: skills.optional(), duties: z.array(z.string().trim().min(1).max(180)).max(6).optional(),
     location: z.string().trim().max(100), deadline: z.iso.date(), capacity: z.number().int().min(1).max(500),
+  }),
+  z.object({
+    type: z.literal('guidance'), id: z.uuid(), code, next: z.iso.date(),
+    agreement: z.object({
+      skill: z.string().trim().min(1).max(60), practice: guidanceText, proof: guidanceText,
+      training: guidanceText, workshopId: z.uuid().optional(),
+    }),
   }),
   z.object({ type: z.literal('refer'), id: z.uuid(), code, next: z.iso.date(), agreed: z.literal(true) }),
   z.object({

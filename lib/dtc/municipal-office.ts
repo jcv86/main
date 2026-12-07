@@ -1,6 +1,8 @@
 import { validDate, type settings, type situations } from './municipal-plan'
 import { parseSkills } from './municipal-match'
-import { changeVacancies, summarizeVacancies, type Company, type Vacancy, type VacancyChange } from './municipal-vacancies'
+import { buildGuidance } from './municipal-guidance'
+import { validPractice, type Agreement } from './municipal-copilot'
+import { vacancyState, changeVacancies, summarizeVacancies, type Company, type Vacancy, type VacancyChange } from './municipal-vacancies'
 export { vacancyState } from './municipal-vacancies'
 
 export const milestones = {
@@ -15,7 +17,7 @@ export const milestones = {
 }
 
 export type Outcome = keyof typeof milestones
-export const historyLabels = { ...milestones, referred: 'Derivación registrada', ended: 'Proceso de selección finalizado' }
+export const historyLabels = { ...milestones, planned: 'Acción acordada', referred: 'Derivación registrada', ended: 'Proceso de selección finalizado' }
 export type Plan = {
   setting: keyof typeof settings
   situation: keyof typeof situations
@@ -23,7 +25,7 @@ export type Plan = {
   skills?: string[]
   date: string
 }
-type FollowUp = { day: string; outcome: keyof typeof historyLabels; next: string; vacancy?: string; vacancyId?: string }
+type FollowUp = { day: string; outcome: keyof typeof historyLabels; next: string; vacancy?: string; vacancyId?: string; agreement?: Agreement }
 export type Person = Plan & { code: string; created: string; history: FollowUp[] }
 export type Workshop = {
   id: string
@@ -37,6 +39,7 @@ export type Workshop = {
 export type Office = { people: Person[]; workshops: Workshop[]; companies?: Company[]; vacancies?: Vacancy[] }
 export type Change =
   | VacancyChange
+  | { type: 'guidance'; id: string; code: string; next: string; agreement: Agreement }
   | { type: 'profile'; code: string; role: string; skills: string[] }
   | { type: 'person'; code: string; plan: Plan }
   | { type: 'follow'; code: string; outcome: Outcome; next: string }
@@ -63,6 +66,31 @@ export function endsFollowUp(outcome: Outcome) {
 // Apply one intent to a freshly loaded revision. Never accept a replacement roster from the client.
 export function applyChange(office: Office, change: Change, today: string): Office | string {
   const { people, workshops } = office
+  if (change.type === 'guidance') {
+    const { code, id, agreement, next } = change
+    const person = people.find(p => p.code === code)
+    const vacancy = office.vacancies?.find(v => v.id === id)
+    if (!person || !dueDate(person) || !vacancy || vacancyState(vacancy, today) !== 'Abierta' ||
+      vacancy.referrals.some(r => r.code === code)) return 'Revisa la ficha y el estado de la vacante.'
+    if (person.history.at(-1)?.outcome === 'planned') return 'Registra primero el seguimiento del acuerdo anterior.'
+    if (!validDate(next, today) || next > vacancy.deadline) return 'El seguimiento debe quedar dentro del plazo de la oferta.'
+    const action = buildGuidance(person, vacancy, workshops, today).actions.find(a => a.skill === agreement.skill)
+    if (!action || !validPractice(agreement)) return 'Revisa la competencia, la práctica, la evidencia y la formación.'
+    let updated = office
+    if (agreement.workshopId) {
+      const workshop = workshops.find(w => w.id === agreement.workshopId)
+      if (!workshop || workshop.id !== action.workshopId || workshop.date > next) return 'Revisa la fecha y los cupos del taller.'
+      const enrolled = applyChange(office, { type: 'enroll', id: workshop.id, code }, today)
+      if (typeof enrolled === 'string') return enrolled
+      updated = enrolled
+    }
+    const company = office.companies?.find(c => c.id === vacancy.companyId)
+    const event: FollowUp = {
+      day: today, outcome: 'planned', next, vacancyId: id, agreement,
+      vacancy: [company?.name, vacancy.title].filter(Boolean).join(' · '),
+    }
+    return { ...updated, people: people.map(p => p === person ? { ...p, history: [...p.history, event] } : p) }
+  }
   if (change.type === 'company' || change.type === 'vacancy' || change.type === 'refer' ||
       change.type === 'progress' || change.type === 'closeVacancy') {
     if ('code' in change && !people.some(p => p.code === change.code && dueDate(p))) {
@@ -144,7 +172,7 @@ export function applyChange(office: Office, change: Change, today: string): Offi
 
 export function summarize(office: Office, today: string) {
   const { people, workshops } = office
-  const withOutcome = (outcome: Outcome) => people.filter(p => p.history.some(e => e.outcome === outcome)).length
+  const withOutcome = (outcome: keyof typeof historyLabels) => people.filter(p => p.history.some(e => e.outcome === outcome)).length
   const completed = workshops.filter(w => w.status === 'finished')
   const pending = people.map(dueDate).filter(Boolean)
   return {
@@ -152,8 +180,9 @@ export function summarize(office: Office, today: string) {
     open: pending.length,
     overdue: pending.filter(d => d < today).length,
     due: pending.filter(d => d === today).length,
-    contacted: people.filter(p => p.history.some(e => !['missed', 'closed', 'ended', 'referred'].includes(e.outcome))).length,
+    contacted: people.filter(p => p.history.some(e => !['missed', 'closed', 'ended', 'referred', 'planned'].includes(e.outcome))).length,
     support: people.filter(p => p.history.at(-1)?.outcome === 'support').length,
+    planned: withOutcome('planned'),
     tasks: withOutcome('completed'),
     applied: withOutcome('applied'),
     interviews: withOutcome('interview'),

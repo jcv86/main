@@ -4,6 +4,8 @@ import { compareProfile, normalizeTerm } from '@/lib/dtc/municipal-match'
 import { displayDay, dueDate, historyLabels, type Change, type Office, type Person } from '@/lib/dtc/municipal-office'
 import { remaining, transitions, vacancyState, type Referral, type Stage, type Vacancy } from '@/lib/dtc/municipal-vacancies'
 
+import { MunicipalCopilot } from './municipal-copilot'
+
 type Commit = (change: Change) => Promise<boolean>
 type Result = Exclude<Stage, 'referred'>
 const field = 'mt-2 block min-h-11 w-full min-w-0 rounded-lg border border-slate-400 bg-white px-3 text-base font-normal text-slate-950 [color-scheme:light]'
@@ -59,8 +61,8 @@ function ReferralForm({ person, vacancy, referral, today, commit }: {
   )
 }
 
-export function MunicipalVacancy({ office, vacancy, today, initialCode, commit, goBack, openPerson }: {
-  office: Office; vacancy: Vacancy; today: string; initialCode: string; commit: Commit
+export function MunicipalVacancy({ demo, office, vacancy, today, initialCode, commit, goBack, openPerson }: {
+  demo: boolean; office: Office; vacancy: Vacancy; today: string; initialCode: string; commit: Commit
   goBack: () => void; openPerson: (code: string) => void
 }) {
   const company = office.companies?.find(c => c.id === vacancy.companyId)
@@ -122,6 +124,8 @@ export function MunicipalVacancy({ office, vacancy, today, initialCode, commit, 
           </div>
         </div>
         <p className="mt-3 break-words text-sm leading-6 text-slate-200"><strong>Competencias requeridas · </strong>{vacancy.skills.join(', ')}</p>
+        {!!vacancy.desirable?.length && <p className="break-words text-sm leading-6 text-slate-200"><strong>Deseables · </strong>{vacancy.desirable.join(', ')}</p>}
+        {!!vacancy.duties?.length && <p className="break-words text-sm leading-6 text-slate-200"><strong>Funciones · </strong>{vacancy.duties.join(' · ')}</p>}
       </div>
       <div className="flex flex-wrap gap-2">
         {open && <button aria-pressed={!reviewing} className="min-h-11 rounded-full border border-white/25 px-4 text-sm font-bold aria-pressed:bg-teal-300 aria-pressed:text-slate-950" onClick={() => switchList(false)}>Revisar perfiles</button>}
@@ -165,7 +169,9 @@ export function MunicipalVacancy({ office, vacancy, today, initialCode, commit, 
             <div><dt className="font-bold text-amber-800">Por confirmar con la persona</dt><dd>{match.pending.join(', ') || 'Todas figuran en la ficha'}</dd></div>
           </dl>
           {referral && <p className="mt-4 rounded-lg bg-slate-100 p-3 text-sm">Derivación del {displayDay(referral.day)} · <strong>{historyLabels[referral.stage]}</strong></p>}
-          <ReferralForm key={current.code + (referral?.stage ?? '')} person={current} vacancy={vacancy} referral={referral} today={today} commit={record} />
+          {!reviewing && <MunicipalCopilot key={current.code} demo={demo} person={current} vacancy={vacancy}
+            workshops={office.workshops} today={today} commit={commit} openPerson={openPerson} />}
+          <ReferralForm key={current.code + current.history.length + (referral?.stage ?? '')} person={current} vacancy={vacancy} referral={referral} today={today} commit={record} />
         </article>}
       </div>
     </section>

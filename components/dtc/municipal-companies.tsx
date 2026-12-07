@@ -2,35 +2,68 @@ import { useState } from 'react'
 import { ArrowRight, Search } from 'lucide-react'
 import { normalizeTerm, parseSkills } from '@/lib/dtc/municipal-match'
 import { displayDay, vacancyState, type Change, type Office } from '@/lib/dtc/municipal-office'
+import type { PostingReading } from '@/lib/dtc/municipal-posting'
+import { MunicipalReading } from './municipal-reading'
 
 const inputStyle = 'mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 text-base font-normal text-slate-950 [color-scheme:light]'
 const action = 'min-h-11 rounded-xl bg-teal-800 px-4 text-sm font-bold text-white hover:bg-teal-900 disabled:opacity-50'
 type Commit = (change: Change) => Promise<boolean>
 
-function VacancyForm({ companyId, today, commit, close }: {
-  companyId: string; today: string; commit: Commit; close: (saved: boolean) => void
+function VacancyForm({ companyId, today, commit, close, demo }: {
+  companyId: string; today: string; commit: Commit; close: (saved: boolean) => void; demo: boolean
 }) {
   const [error, setError] = useState('')
+  const [draft, setDraft] = useState({ title: '', skills: '', desirable: '', duties: '' })
+
+  function applyReading(reading: PostingReading) {
+    const updated = {
+      title: reading.title || draft.title,
+      skills: reading.required.join(', ') || draft.skills,
+      desirable: reading.desirable.join(', ') || draft.desirable,
+      duties: reading.duties.join('\n') || draft.duties,
+    }
+    const replacing = (Object.keys(draft) as (keyof typeof draft)[]).some(key => draft[key].trim() && draft[key] !== updated[key])
+    if (replacing && !window.confirm('¿Reemplazar los campos ya completados que difieren de la lectura? El lugar, los cupos y el plazo se conservarán.')) return false
+    setDraft(updated)
+    setError('')
+    return true
+  }
 
   return (
     <form className="mt-4 grid min-w-0 gap-4 rounded-xl bg-slate-100 p-4 text-sm font-semibold sm:grid-cols-2"
       onSubmit={async event => {
         event.preventDefault()
         const values = new FormData(event.currentTarget)
-        const skills = parseSkills(String(values.get('skills')))
+        const skills = parseSkills(draft.skills)
+        const desirable = parseSkills(draft.desirable)
+        const duties = draft.duties.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
         if (!skills.length || skills.length > 15 || skills.some(skill => skill.length > 60)) {
           setError('Indica entre 1 y 15 competencias de hasta 60 caracteres cada una.')
           return
         }
+        if (desirable.length > 15 || desirable.some(skill => skill.length > 60) || (draft.desirable.trim() && !desirable.length)) {
+          setError('Revisa las competencias deseables. Puedes agregar hasta 15 de 60 caracteres cada una.')
+          return
+        }
+        if (duties.length > 6 || duties.some(line => line.length > 180)) {
+          setError('Indica hasta 6 funciones de 180 caracteres cada una, una por línea.')
+          return
+        }
+        if (parseSkills([...skills, ...desirable].join(',')).length < skills.length + desirable.length) {
+          setError('Cada competencia puede ser requerida o deseable. Quita la que aparece en ambos campos.')
+          return
+        }
         const saved = await commit({
-          type: 'vacancy', companyId, skills, title: String(values.get('title')).trim(),
+          type: 'vacancy', companyId, skills, desirable, duties, title: draft.title.trim(),
           location: String(values.get('location')).trim(), capacity: Number(values.get('capacity')),
           deadline: String(values.get('deadline')),
         })
         if (saved) close(true)
       }}>
+      <MunicipalReading demo={demo} apply={applyReading} />
       <label className="min-w-0">Cargo
-        <input className={inputStyle} name="title" maxLength={80} placeholder="Auxiliar de bodega" required />
+        <input className={inputStyle} name="title" maxLength={80} placeholder="Auxiliar de bodega" required
+          value={draft.title} onChange={event => setDraft({ ...draft, title: event.target.value })} />
       </label>
       <label className="min-w-0">Lugar de trabajo
         <input className={inputStyle} name="location" maxLength={100} placeholder="Comuna o modalidad" required />
@@ -43,8 +76,18 @@ function VacancyForm({ companyId, today, commit, close }: {
       </label>
       <label className="min-w-0 sm:col-span-2">Competencias requeridas
         <textarea className={inputStyle + ' py-2'} name="skills" rows={2} placeholder="Control de inventario, preparación de pedidos"
-          onChange={() => setError('')} aria-invalid={Boolean(error)} required />
+          value={draft.skills} onChange={event => { setDraft({ ...draft, skills: event.target.value }); setError('') }} required />
         <span className="mt-1 block text-xs font-normal text-slate-600">Separa las competencias con comas o saltos de línea. Máximo 15.</span>
+      </label>
+      <label className="min-w-0 sm:col-span-2">Competencias deseables (opcional)
+        <textarea className={inputStyle + ' py-2'} name="desirable" rows={2} value={draft.desirable}
+          onChange={event => { setDraft({ ...draft, desirable: event.target.value }); setError('') }} />
+        <span className="mt-1 block text-xs font-normal text-slate-600">Separa con comas o saltos de línea. Se mostrarán como preferencias de la empresa.</span>
+      </label>
+      <label className="min-w-0 sm:col-span-2">Funciones del cargo (opcional)
+        <textarea className={inputStyle + ' py-2'} name="duties" rows={3} value={draft.duties}
+          onChange={event => { setDraft({ ...draft, duties: event.target.value }); setError('') }} />
+        <span className="mt-1 block text-xs font-normal text-slate-600">Una función por línea, hasta 6 de 180 caracteres cada una.</span>
       </label>
       {error && <p role="alert" className="text-red-800 sm:col-span-2">{error}</p>}
       <div className="flex flex-wrap items-center gap-x-4 sm:col-span-2">
@@ -55,8 +98,8 @@ function VacancyForm({ companyId, today, commit, close }: {
   )
 }
 
-export function MunicipalCompanies({ office, today, commit, openVacancy }: {
-  office: Office; today: string; commit: Commit; openVacancy: (id: string) => void
+export function MunicipalCompanies({ office, today, commit, openVacancy, demo }: {
+  office: Office; today: string; commit: Commit; openVacancy: (id: string) => void; demo: boolean
 }) {
   const [adding, setAdding] = useState(false)
   const [companyId, setCompanyId] = useState('')
@@ -121,7 +164,7 @@ export function MunicipalCompanies({ office, today, commit, openVacancy }: {
             <button className={action} aria-expanded={company.id === companyId} aria-label={'Nueva vacante en ' + company.name}
               onClick={() => setCompanyId(company.id === companyId ? '' : company.id)}>Nueva vacante</button>
           </div>
-          {company.id === companyId && <VacancyForm companyId={company.id} today={today} commit={commit}
+          {company.id === companyId && <VacancyForm companyId={company.id} today={today} commit={commit} demo={demo}
             close={saved => {
               setCompanyId('')
               if (saved) setQuery('')
