@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, CalendarDays, Users, Briefcase, GraduationCap } from 'lucide-react'
 import { applyChange, chileDay, displayDay, dueDate, summarize, type Change, type PanelData } from '@/lib/dtc/municipal-office'
 import { impactMonths } from '@/lib/dtc/municipal-impact'
+import { MunicipalCasebook } from './municipal-casebook'
+import { buildCasebook, type CaseTarget } from '@/lib/dtc/municipal-casebook'
 import { adaptivePlans } from '@/lib/dtc/municipal-adaptive'
 import { MunicipalAdaptive } from './municipal-adaptive'
 import { interventionCandidates } from '@/lib/dtc/municipal-interventions'
@@ -33,17 +35,17 @@ import { MunicipalReport } from './municipal-report'
 import { MunicipalCompanies } from './municipal-companies'
 import { MunicipalVacancy } from './municipal-vacancy'
 
-const views = { agenda: 'Mi jornada', prevention: 'Prevención', plans: 'Planes adaptativos', interventions: 'Intervenciones', people: 'Beneficiarios', team: 'Equipo y carteras', companies: 'Empresas y vacantes', workshops: 'Talleres', impact: 'Impacto', report: 'Informe para dirección' }
+const views = { agenda: 'Mi jornada', prevention: 'Prevención', plans: 'Planes adaptativos', interventions: 'Intervenciones', people: 'Beneficiarios', casebook: 'Expediente', team: 'Equipo y carteras', companies: 'Empresas y vacantes', workshops: 'Talleres', impact: 'Impacto', report: 'Informe para dirección' }
 type View = keyof typeof views | 'add'
 type Save = (
   version: { officeId: string; userId: string; revision: number }, change: Change
 ) => Promise<{ data: PanelData } | { error: string; reload?: boolean }>
 
-export function MunicipalPanel({ initial, saveAction, showCompanies = false, showCopilot = false, showTeam = false, showImpact = false, showPortal = false, showPlans = false, showInterventions = false, showPrevention = false }: { initial: PanelData; showPlans?: boolean; showInterventions?: boolean; showPrevention?: boolean; showPortal?: boolean; saveAction?: Save; showCompanies?: boolean; showCopilot?: boolean; showTeam?: boolean; showImpact?: boolean }) {
+export function MunicipalPanel({ initial, saveAction, showCompanies = false, showCopilot = false, showTeam = false, showImpact = false, showPortal = false, showCasebook = false, showPlans = false, showInterventions = false, showPrevention = false }: { initial: PanelData; showCasebook?: boolean; showPlans?: boolean; showInterventions?: boolean; showPrevention?: boolean; showPortal?: boolean; saveAction?: Save; showCompanies?: boolean; showCopilot?: boolean; showTeam?: boolean; showImpact?: boolean }) {
   const demo = !saveAction
   const [data, setData] = useState(initial)
   const [portalOpen, setPortalOpen] = useState(showPortal)
-  const [view, setView] = useState<View>(initial.role === 'director' || showImpact ? 'impact' : showPlans ? 'plans' : showInterventions ? 'interventions' : showPrevention ? 'prevention' : showTeam ? 'team' : showCompanies || showCopilot ? 'companies' : 'agenda')
+  const [view, setView] = useState<View>(initial.role === 'director' || showImpact ? 'impact' : showCasebook ? 'casebook' : showPlans ? 'plans' : showInterventions ? 'interventions' : showPrevention ? 'prevention' : showTeam ? 'team' : showCompanies || showCopilot ? 'companies' : 'agenda')
   const months = useMemo(() => {
     if (view !== 'impact') return []
     return data.role === 'director' ? data.impact : impactMonths(data.office, data.today, true)
@@ -85,7 +87,15 @@ export function MunicipalPanel({ initial, saveAction, showCompanies = false, sho
   const openCount = scoped?.people.filter(p => dueDate(p)).length ?? 0
   const [agendaFilter, setAgendaFilter] = useState(allAgenda)
   const [origin, setOrigin] = useState<AgendaItem>()
-  const [newCode, setNewCode] = useState(showCopilot ? 'OM-101' : '')
+  const [newCode, setNewCode] = useState(showCopilot || showCasebook ? 'OM-101' : '')
+  const [bookOrigin, setBookOrigin] = useState('')
+  const roster = useMemo(() => view === 'casebook' && scoped
+    ? scoped.people.filter(p => p.created <= data.today).sort((a, b) => a.code.localeCompare(b.code, 'es', { numeric: true }))
+    : [], [view, scoped, data.today])
+  const book = useMemo(() => {
+    const selected = newCode ? roster.find(p => p.code === newCode) : roster[0]
+    return data.role === 'staff' && selected ? buildCasebook(data.office, selected.code, data.today, data.team) : null
+  }, [data, newCode, roster])
   const [vacancyId, setVacancyId] = useState(showCopilot ? 'bodega' : '')
   const vacancy = data.role === 'staff' ? data.office.vacancies?.find(v => v.id === vacancyId) : undefined
   const [busy, setBusy] = useState(false)
@@ -96,12 +106,12 @@ export function MunicipalPanel({ initial, saveAction, showCompanies = false, sho
     ? { audience: 'staff', scope: data.officeId, userId: data.userId, revision: data.revision } : null, result => {
     if (result.status !== 'staff' || !result.panel || data.role !== 'staff' || result.panel.revision <= data.revision) return
     // Do not replace a form the advisor may be editing.
-    if ((view === 'agenda' || view === 'prevention' || view === 'interventions' || view === 'plans') && !saving.current && !notice?.reload) setData(result.panel)
+    if ((view === 'agenda' || view === 'prevention' || view === 'interventions' || view === 'plans' || view === 'casebook') && !saving.current && !notice?.reload) setData(result.panel)
     else setNewRevision(result.panel.revision)
   })
   // Roll an open agenda over at midnight in Santiago, including after a sleeping tab resumes.
   useEffect(() => {
-    if ((view !== 'agenda' && view !== 'impact' && view !== 'prevention' && view !== 'interventions' && view !== 'plans') || data.role !== 'staff') return
+    if ((view !== 'agenda' && view !== 'impact' && view !== 'prevention' && view !== 'interventions' && view !== 'plans' && view !== 'casebook') || data.role !== 'staff') return
     function updateDay() {
       if (document.hidden) return
       const day = chileDay()
@@ -129,6 +139,7 @@ export function MunicipalPanel({ initial, saveAction, showCompanies = false, sho
   function navigate(next: View, code = '', id = '', item?: AgendaItem) {
     if (next === 'people' && code && !scoped?.people.some(p => p.code === code)) setPortfolio('')
     setPlanOrigin('')
+    setBookOrigin('')
     setFollowUp(false)
     setFromPrevention(undefined)
     setOrigin(item)
@@ -137,6 +148,14 @@ export function MunicipalPanel({ initial, saveAction, showCompanies = false, sho
     setView(next)
     setNotice(undefined)
     document.getElementById('municipal-views')?.scrollIntoView({ block: 'start' })
+  }
+
+  function resumeCase(target: CaseTarget) {
+    if (!book) return
+    navigate(target, book.code)
+    setBookOrigin(book.code)
+    if (target === 'interventions') setFollowUp(true)
+    if (target === 'people') requestAnimationFrame(() => document.getElementById('detalle-ficha')?.scrollIntoView())
   }
 
   function openSignal(signal: PreventionSignal) {
@@ -343,6 +362,9 @@ export function MunicipalPanel({ initial, saveAction, showCompanies = false, sho
         </div>}
         {data.role === 'staff' && view !== 'report' && view !== 'impact' && (
           <fieldset disabled={busy || notice?.reload} aria-busy={busy} className="min-w-0">
+            {bookOrigin && <button type="button" onClick={() => navigate('casebook', bookOrigin)} className="mb-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-teal-300 print:hidden">
+              <ArrowLeft size={16} aria-hidden /> Volver al expediente de {bookOrigin}
+            </button>}
             {planOrigin && <button type="button" onClick={() => navigate('plans', planOrigin)} className="mb-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-teal-300 print:hidden">
               <ArrowLeft size={16} aria-hidden /> Volver al plan de {planOrigin}
             </button>}
@@ -354,17 +376,29 @@ export function MunicipalPanel({ initial, saveAction, showCompanies = false, sho
             </button>}
             {view === 'team' && <div className="print:hidden"><MunicipalTeam key={data.userId} office={data.office} today={today}
               team={data.team} commit={commit} openPerson={code => navigate('people', code)} /></div>}
-            {(view === 'people' || view === 'agenda' || view === 'prevention' || view === 'interventions' || view === 'plans') && <div className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm print:hidden">
+            {(view === 'people' || view === 'agenda' || view === 'prevention' || view === 'interventions' || view === 'plans' || view === 'casebook') && <div className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm print:hidden">
               <label className="flex max-w-full flex-wrap items-center gap-2 font-semibold">Cartera
                 <select className="min-h-11 max-w-full rounded-xl border border-white/25 bg-[#131d35] px-3" value={portfolio}
-                  onChange={event => { setPortfolio(event.target.value); setNewCode(''); setPlanOrigin(''); setAgendaFilter(allAgenda) }}>
+                  onChange={event => { setPortfolio(event.target.value); setNewCode(''); setPlanOrigin(''); setBookOrigin(''); setAgendaFilter(allAgenda) }}>
                   <option value="">Toda la oficina</option>
                   <option value={data.userId}>Mi cartera</option>
                   <option value="unassigned">Sin responsable</option>
                   {data.team.members.filter(m => m.id !== data.userId).map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
                 </select>
               </label>
+              {view === 'casebook' && roster.length > 0 && <label className="flex min-w-0 max-w-full flex-wrap items-center gap-2 font-semibold">
+                Beneficiario
+                <select className="min-h-11 min-w-0 max-w-full rounded-xl border border-white/25 bg-[#131d35] px-3 sm:max-w-sm"
+                  value={book?.code ?? ''} onChange={event => setNewCode(event.target.value)}>
+                  {!book && <option value="" disabled>Selecciona una ficha</option>}
+                  {roster.map(p => <option key={p.code} value={p.code}>{p.code} · {p.role || 'Cargo por definir'}{!dueDate(p) ? ' · Cerrada' : ''}</option>)}
+                </select>
+              </label>}
               <p className="text-slate-300">{openCount} {openCount === 1 ? 'ficha abierta' : 'fichas abiertas'}{view === 'agenda' && ' · Vacantes y talleres compartidos'}</p>
+            </div>}
+            {view === 'casebook' && <div className="print:hidden">
+              {book ? <MunicipalCasebook key={book.code} book={book} today={today} open={resumeCase} demo={demo} />
+                : <p role="status" className="rounded-2xl bg-white/10 p-6">{roster.length ? 'La ficha seleccionada ya no está en esta cartera. Selecciona otra.' : 'Esta cartera aún no tiene expedientes.'}</p>}
             </div>}
             {view === 'plans' && <div className="print:hidden">
               <MunicipalAdaptive key={portfolio} plans={plans} initialCode={newCode} team={data.team} today={today}
@@ -383,7 +417,7 @@ export function MunicipalPanel({ initial, saveAction, showCompanies = false, sho
             </button>}
             {view === 'interventions' && engine && <div className="print:hidden">
               <MunicipalInterventions key={portfolio} office={scoped!} team={data.team} today={today} signals={candidates}
-                engine={engine} followUp={followUp} initialCode={planOrigin} open={openSignal} commit={commit} demo={demo}
+                engine={engine} followUp={followUp} initialCode={planOrigin || bookOrigin} open={openSignal} commit={commit} demo={demo}
                 analytics={<MunicipalInterventionReport engine={engine} demo={demo} />} />
             </div>}
             {dueResults > 0 && <button type="button" onClick={() => { navigate('interventions'); setFollowUp(true) }}
@@ -406,7 +440,7 @@ export function MunicipalPanel({ initial, saveAction, showCompanies = false, sho
             {view === 'agenda' && <div className="print:hidden"><MunicipalAgenda office={scoped!} today={today}
               filter={agendaFilter} setFilter={setAgendaFilter} open={openAction} /></div>}
             {view === 'people' && <div className="print:hidden"><MunicipalPeople key={destination} demo={demo} team={data.team} office={scoped!} today={today} initialCode={newCode}
-              commit={commit} openPlan={code => navigate('plans', code)} add={() => navigate('add')} openVacancy={(id, code) => navigate('companies', code, id)} /></div>}
+              commit={commit} openCasebook={code => navigate('casebook', code)} openPlan={code => navigate('plans', code)} add={() => navigate('add')} openVacancy={(id, code) => navigate('companies', code, id)} /></div>}
             {view === 'companies' && <div className="print:hidden">
               {vacancy ? <MunicipalVacancy initialSkill={origin?.skill} demo={demo} key={vacancy.id + '-' + destination} vacancy={vacancy} office={data.office} today={today}
                 initialCode={newCode} commit={commit} goBack={() => navigate('companies')} openPerson={code => navigate('people', code)} />

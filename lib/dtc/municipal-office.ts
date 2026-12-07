@@ -38,6 +38,9 @@ export type Person = Plan & {
   code: string
   created: string
   history: FollowUp[]
+  profileHistory?: {
+    day: string; by?: string; role: string; skills: string[]; previousRole: string; previousSkills: string[]
+  }[]
   retention?: RetentionEntry[]
   portalUpdates?: PortalUpdate[]
   planReviews?: PlanReview[]
@@ -155,13 +158,24 @@ export function applyChange(office: Office, change: Change, today: string, team?
     if (change.type === 'profile') {
       const person = people.find(p => p.code === change.code)
       if (!person || !dueDate(person)) return 'Selecciona una ficha abierta de esta oficina.'
-      return { ...office, people: people.map(p => p === person ? { ...p, role, skills } : p) }
+      if (team && !team.members.some(m => m.id === team.userId)) return 'Revisa tu acceso a la oficina.'
+      const previousSkills = person.skills ?? []
+      if (role === person.role && skills.length === previousSkills.length && skills.every(s => previousSkills.includes(s))) {
+        return office
+      }
+      const entry = {
+        day: today, ...(team && { by: team.userId }), role, skills: [...skills],
+        previousRole: person.role, previousSkills: [...previousSkills],
+      }
+      const updated = { ...person, role, skills, profileHistory: [...(person.profileHistory ?? []), entry] }
+      return { ...office, people: people.map(p => p === person ? updated : p) }
     }
     const code = change.code.trim().toUpperCase()
     if (!/^[A-Z]{2,5}-[0-9]{1,6}$/.test(code)) return 'Usa un código interno como OM-104.'
     if (people.some(p => p.code === code)) return 'Este código ya tiene ficha. Búscalo en Beneficiarios.'
     if (!validDate(change.plan.date, today)) return 'El seguimiento debe ser hoy o más adelante.'
-    const person = { ...change.plan, role, skills, code, created: today, history: [] }
+    const { setting, situation, date } = change.plan
+    const person = { setting, situation, date, role, skills, code, created: today, history: [] }
     const registered = { ...office, people: [...people, person] }
     return team ? assignCases(registered, [{ code, ownerId: team.userId }], team, today) : registered
   }

@@ -8,7 +8,8 @@ export const metadata = { title: 'Demostración del panel municipal', robots: { 
 
 export default async function OfficeExample({ searchParams }: { searchParams: Promise<{ vista?: string }> }) {
   const { vista } = await searchParams
-  const plans = vista === 'planes'
+  const casebook = vista === 'expediente'
+  const plans = vista === 'planes' || casebook
   const interventions = vista === 'intervenciones'
   const preventive = vista === 'prevencion' || interventions || plans
   const today = chileDay()
@@ -160,6 +161,29 @@ export default async function OfficeExample({ searchParams }: { searchParams: Pr
       day: day(-8), due: day(-1), signalId: 'example-training', need: 'training', action: 'session',
       result: { day: today, by: members[0].id, outcome: 'notAchieved' } }]
   }
-  return <MunicipalPanel showPlans={plans} showInterventions={interventions} showPrevention={vista === 'prevencion'} showPortal={vista === 'portal'} showImpact={vista === 'impacto'} showTeam={vista === 'equipo'} showCopilot={vista === 'copiloto'} showCompanies={vista === 'vacantes'} initial={{ role: 'staff', name: 'Oficina de ejemplo', office, today,
+  if (casebook) {
+    const person = people[0]
+    person.created = day(-45)
+    person.date = day(-42)
+    person.assignments = [
+      { day: day(-45), by: members[1].id, to: members[1].id },
+      { day: day(-7), by: members[0].id, from: members[1].id, to: members[0].id },
+    ]
+    person.profileHistory = [{ day: day(-26), by: members[1].id, previousRole: 'Operario', previousSkills: ['Inventario'],
+      role: person.role, skills: [...(person.skills ?? [])] }]
+    person.history.unshift(
+      { day: day(-42), outcome: 'missed', next: day(-40) },
+      { day: day(-40), outcome: 'missed', next: day(-38) },
+      { day: day(-37), outcome: 'contacted', next: day(-26) },
+      { day: day(-17), outcome: 'completed', next: day(-5) },
+    )
+    person.portalUpdates![0].target = 'agreement-' + (person.history.length - 1)
+    person.interventions = [{ id: 'f0000000-0000-4000-8000-000000000101', by: members[1].id,
+      day: day(-38), due: day(-31), signalId: 'example-contact', need: 'contact', action: 'channel',
+      result: { day: day(-37), by: members[1].id, outcome: 'achieved' } }]
+    office.workshops.push({ id: 'past-stock', title: 'Inventario y preparación de pedidos', date: day(-21),
+      capacity: 10, status: 'finished', enrolled: [person.code], present: [person.code] })
+  }
+  return <MunicipalPanel showCasebook={casebook} showPlans={plans} showInterventions={interventions} showPrevention={vista === 'prevencion'} showPortal={vista === 'portal'} showImpact={vista === 'impacto'} showTeam={vista === 'equipo'} showCopilot={vista === 'copiloto'} showCompanies={vista === 'vacantes'} initial={{ role: 'staff', name: 'Oficina de ejemplo', office, today,
     team: { members, userId: 'example', supervisor: true }, report: summarize(office, today), revision: 0, officeId: 'example', userId: 'example' }} />
 }

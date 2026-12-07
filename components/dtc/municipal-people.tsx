@@ -129,10 +129,11 @@ function CaseAssignment({ person, team, commit }: {
   )
 }
 
-export function MunicipalPeople({ office, team, today, initialCode, commit, add, openPlan, openVacancy, demo }: {
+export function MunicipalPeople({ office, team, today, initialCode, commit, add, openCasebook, openPlan, openVacancy, demo }: {
   office: Office; today: string; initialCode: string; commit: (change: Change) => Promise<boolean>; add: () => void
   team: TeamContext
   demo: boolean
+  openCasebook?: (code: string) => void
   openPlan?: (code: string) => void
   openVacancy: (id: string, code: string) => void
 }) {
@@ -242,6 +243,8 @@ export function MunicipalPeople({ office, team, today, initialCode, commit, add,
         {current && <article id="detalle-ficha" className="min-w-0 scroll-mt-20 rounded-2xl bg-white p-5 text-slate-950 sm:p-6">
           <p className="text-sm font-semibold text-teal-800">{current.code} · {settings[current.setting].label}</p>
           <h3 className="mt-2 break-words text-xl font-bold">{current.role || 'Cargo por definir'}</h3>
+          {openCasebook && <button type="button" onClick={() => openCasebook(current.code)}
+            className="mr-5 min-h-11 text-sm font-bold text-teal-800 underline underline-offset-4">Ver expediente completo</button>}
           {openPlan && (dueDate(current) || current.planReviews?.length) ? <button type="button" onClick={() => openPlan(current.code)}
             className="min-h-11 text-sm font-bold text-teal-800 underline underline-offset-4">Ver plan adaptativo</button> : null}
           <CaseAssignment key={current.code + ':' + current.ownerId} person={current} team={team} commit={commit} />
