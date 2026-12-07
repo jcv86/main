@@ -89,4 +89,4 @@ export async function readPortal() {
     snapshot: { linkId: link.id, officeName: office.name, today, data, warning,
       advisor: advisor?.data?.display_name?.trim() || 'Equipo de orientación' },
   }
-}DTCEND
+}

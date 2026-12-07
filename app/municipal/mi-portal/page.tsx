@@ -24,4 +24,4 @@ export default async function BeneficiaryPage() {
       </div>
     </main>
   )
-}DTCEND
+}

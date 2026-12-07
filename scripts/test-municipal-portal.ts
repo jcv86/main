@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { buildAgenda } from '../lib/dtc/municipal-agenda'
 import { applyChange, summarize, type Office, type Person, type Workshop } from '../lib/dtc/municipal-office'
 import { buildPortal, portalUpdate, type PortalIntent, type PortalProfile } from '../lib/dtc/municipal-portal'
 import type { Vacancy } from '../lib/dtc/municipal-vacancies'
@@ -117,4 +118,13 @@ assert.deepEqual(reviewed.people[1], office.people[1])
 assert.deepEqual(buildPortal(reviewed, code, profile, today)?.updates, reviewed.people[0].portalUpdates)
 assert.deepEqual(summarize(reviewed, today), summarize(office, today))
 
+const alerts = (value: Office) => buildAgenda(value, today).filter(item => item.kind === 'portal' && item.code === code)
+assert.equal(alerts(pending).length, 4)
+assert.equal(alerts(reviewed).length, 3)
+assert.ok(!alerts(reviewed).some(item => item.updateId === updates[0].id))
+const paused = buildPortal(office, code, profile, today, true)
+assert.deepEqual(paused?.vacancies, [])
+assert.deepEqual(paused?.referrals, data.referrals)
+assert.deepEqual(paused?.task, data.task)
+assert.deepEqual(buildPortal({ ...office, companies: [] }, code, { ...profile, excludeUnknown: true }, today)?.vacancies, [])
 console.log('Portal municipal OK')

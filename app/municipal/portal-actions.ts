@@ -50,4 +50,4 @@ export async function sendPortalAction(linkId: string, intent: PortalIntent) {
   })
   if (result.error || result.data !== true) return { error: 'No se confirmó el aviso. Actualiza la página y revisa tus avisos.' }
   return { update }
-}DTCEND
+}
