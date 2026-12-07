@@ -17,7 +17,7 @@ export default function Footer() {
     setLastUpdate(new Date().toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric' }))
   }, [])
 
-  if (pathname === '/despega' || pathname?.startsWith('/despega/')) return null
+  if (pathname === '/despega' || pathname?.startsWith('/despega/') || pathname === '/municipal' || pathname === '/para-municipalidades/panel') return null
 
   // Contact information
   const contactEmail = 'info@despegatucarrera.com'
@@ -27,7 +27,7 @@ export default function Footer() {
   return (
     <>
       <ContactFormModal open={contactOpen} onOpenChange={setContactOpen} />
-      <footer className="w-full border-t border-muted/20 dark:border-muted/80 mt-20 py-12">
+      <footer className={`w-full border-t border-muted/20 dark:border-muted/80 mt-20 py-12 ${pathname === '/para-municipalidades' ? 'print:hidden' : ''}`}>
         <div className="container mx-auto px-4">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
             {/* Brand */}
@@ -46,6 +46,7 @@ export default function Footer() {
                 <li><Link href="/despega/a2" className="text-foreground/60 hover:text-foreground transition">A2 · Tu Ruta</Link></li>
                 <li><Link href="/despega/a3" className="text-foreground/60 hover:text-foreground transition">A3 · Entrenamiento</Link></li>
                 <li><Link href="/despega/a4" className="text-foreground/60 hover:text-foreground transition">A4 · Radar Estratégico</Link></li>
+                <li><Link href="/para-municipalidades" className="text-foreground/60 hover:text-foreground transition">Municipalidades y OMIL</Link></li>
                 <li><Link href="/para-empresas" className="text-foreground/60 hover:text-foreground transition">Para Empresas</Link></li>
               </ul>
             </div>

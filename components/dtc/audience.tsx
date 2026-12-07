@@ -3,7 +3,7 @@
 import React from 'react'
 import Link from 'next/link'
 import { Check, X, Users, Building2, ArrowRight, Activity, Layers, Award, Network } from 'lucide-react'
-import { COLORS, GradientText, Eyebrow, Reveal, GRADIENT_BTN, ROUTES } from './theme'
+import { COLORS, GradientText, Eyebrow, Reveal, ROUTES } from './theme'
 
 const NO_ES = [
   'Un test de personalidad que termina en un PDF.',
@@ -92,7 +92,7 @@ export default function Audience() {
           <Reveal className="text-center max-w-2xl mx-auto mb-14">
             <Eyebrow>Para quién es</Eyebrow>
             <h2 className="text-3xl md:text-4xl font-bold leading-tight tracking-tight text-balance text-white">
-              Pensado para las personas. <GradientText>Vendible para las instituciones.</GradientText>
+              Una ruta personal, <GradientText>con apoyo de tu institución.</GradientText>
             </h2>
           </Reveal>
 
@@ -128,17 +128,24 @@ export default function Audience() {
                   ¿Eres una universidad, municipio o programa de empleabilidad?
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed" style={{ color: COLORS.textMuted }}>
-                  Lleva orientación e inserción a tus personas con una plataforma AI-first humana.
+                  Prueba la ficha de orientación laboral para atención individual, talleres y ferias de empleo.
                 </p>
               </div>
-              <Link
-                href={ROUTES.instituciones}
-                className="group inline-flex flex-shrink-0 items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-semibold text-[#05060e] transition-transform hover:scale-[1.03]"
-                style={{ background: GRADIENT_BTN }}
-              >
-                Hablemos para tu institución
-                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-              </Link>
+              <div className="flex shrink-0 flex-col items-center gap-2">
+                <Link
+                  href={ROUTES.municipalidades}
+                  className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-teal-300 px-5 py-3 text-center text-sm font-bold text-slate-950 hover:bg-teal-200"
+                >
+                  Municipalidades y OMIL
+                  <ArrowRight className="h-4 w-4" aria-hidden />
+                </Link>
+                <Link
+                  href={ROUTES.instituciones}
+                  className="inline-flex min-h-11 items-center text-sm font-semibold text-white underline underline-offset-4"
+                >
+                  Ver convenios institucionales
+                </Link>
+              </div>
             </div>
           </Reveal>
         </div>

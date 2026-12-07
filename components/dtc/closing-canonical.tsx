@@ -68,6 +68,7 @@ const DTC_LINKS = [
   { label: 'Pruébalo en vivo', href: ROUTES.pruebaEnVivo },
   { label: 'Equipo DTC', href: ROUTES.empleo },
   { label: 'Para instituciones', href: ROUTES.instituciones },
+  { label: 'Municipalidades y OMIL', href: ROUTES.municipalidades },
   { label: 'Preguntas frecuentes', href: ROUTES.preguntas },
 ]
 

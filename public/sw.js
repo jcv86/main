@@ -19,3 +19,40 @@ self.addEventListener('fetch', event => {
       'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'" },
   })))
 })
+
+// Push carries only aggregate counts. Never navigate to a URL supplied in a payload.
+self.addEventListener('push', event => {
+  let payload
+  try { payload = event.data.json() } catch { return }
+  if (!payload || !['beneficiary', 'staff'].includes(payload.audience) ||
+      !['daily', 'instant'].includes(payload.mode)) return
+  const daily = payload.mode === 'daily'
+  const safe = /^(Resumen diario · \d+ avisos? sin leer|\d+ avisos? nuevos?)\. \d+ (urgentes?|próximos?|informativos?)( · \d+ (urgentes?|próximos?|informativos?)){0,2}\.$/
+  const body = typeof payload.body === 'string' && payload.body.length <= 160 && safe.test(payload.body)
+    ? payload.body : 'Abre tu bandeja para revisar los avisos pendientes.'
+  event.waitUntil(self.registration.showNotification(daily ? 'DTC · Resumen diario' : 'Despega Tu Carrera', {
+    body, icon: '/pwa/dtc-192.png', lang: 'es-CL',
+    tag: 'dtc-' + payload.audience + '-' + payload.mode,
+    data: { audience: payload.audience },
+  }))
+})
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close()
+  const audience = event.notification.data?.audience
+  if (audience !== 'beneficiary' && audience !== 'staff') return
+  const path = audience === 'staff' ? '/municipal' : '/municipal/mi-portal'
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    const active = windows.find(client => {
+      const url = new URL(client.url)
+      return url.origin === self.location.origin && url.pathname === path
+    })
+    if (active) {
+      await active.focus()
+      active.postMessage({ type: 'dtc-open-inbox', audience })
+      return
+    }
+    await self.clients.openWindow(path + '?avisos=1')
+  })())
+})

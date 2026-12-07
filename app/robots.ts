@@ -5,7 +5,7 @@ export default function robots(): MetadataRoute.Robots {
 
   // Pages we want answer engines (ChatGPT, Claude, Perplexity, Gemini, etc.)
   // to read and cite. /faq is high value for GEO/LLMO answers.
-  const llmAllow = ["/", "/faq", "/biblioteca/", "/como-funciona", "/para-empresas"]
+  const llmAllow = ["/", "/faq", "/biblioteca/", "/como-funciona", "/para-empresas", "/para-municipalidades"]
   const privatePaths = [
     "/api/",
     "/admin/",
@@ -13,6 +13,7 @@ export default function robots(): MetadataRoute.Robots {
     "/dashboard/",
     "/despega/",
     "/mi-coach/",
+    "/municipal",
     "/perfil/",
     "/private/",
     "/settings/",

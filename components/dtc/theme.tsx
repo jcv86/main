@@ -28,6 +28,7 @@ export const ROUTES = {
   pruebaEnVivo: '/#perfil-vivo',
   empleo: '/careers',
   instituciones: '/convenios-universidades',
+  municipalidades: '/para-municipalidades',
   preguntas: '/faq',
 }
 

@@ -69,9 +69,16 @@ export default function UniversityPartnershipsPage() {
               Evaluar DTC con evidencia antes de escalar.
             </h1>
             <p className="mt-6 max-w-3xl text-pretty text-lg leading-8 text-white/65 sm:text-xl">
-              Despega Tu Carrera puede explorarse con universidades y otras instituciones mediante un piloto acotado. La propuesta es simple: definir qué queremos aprender, probar el recorrido con una población acordada y revisar evidencia real antes de tomar decisiones mayores.
+              Despega Tu Carrera puede explorarse con universidades, municipalidades y otras instituciones mediante un piloto acotado. La propuesta es simple: definir qué queremos aprender, probar el recorrido con una población acordada y revisar evidencia real antes de tomar decisiones mayores.
             </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <Link
+                href="/para-municipalidades"
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-teal-300/50 px-6 py-3 text-sm font-semibold text-teal-300 hover:bg-teal-300/10"
+              >
+                Ficha para municipalidades y OMIL
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </Link>
               <Link
                 href="/contact"
                 className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
