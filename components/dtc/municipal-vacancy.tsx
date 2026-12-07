@@ -61,8 +61,8 @@ function ReferralForm({ person, vacancy, referral, today, commit }: {
   )
 }
 
-export function MunicipalVacancy({ demo, office, vacancy, today, initialCode, commit, goBack, openPerson }: {
-  demo: boolean; office: Office; vacancy: Vacancy; today: string; initialCode: string; commit: Commit
+export function MunicipalVacancy({ demo, initialSkill, office, vacancy, today, initialCode, commit, goBack, openPerson }: {
+  demo: boolean; initialSkill?: string; office: Office; vacancy: Vacancy; today: string; initialCode: string; commit: Commit
   goBack: () => void; openPerson: (code: string) => void
 }) {
   const company = office.companies?.find(c => c.id === vacancy.companyId)
@@ -169,7 +169,7 @@ export function MunicipalVacancy({ demo, office, vacancy, today, initialCode, co
             <div><dt className="font-bold text-amber-800">Por confirmar con la persona</dt><dd>{match.pending.join(', ') || 'Todas figuran en la ficha'}</dd></div>
           </dl>
           {referral && <p className="mt-4 rounded-lg bg-slate-100 p-3 text-sm">Derivación del {displayDay(referral.day)} · <strong>{historyLabels[referral.stage]}</strong></p>}
-          {!reviewing && <MunicipalCopilot key={current.code} demo={demo} person={current} vacancy={vacancy}
+          {!reviewing && <MunicipalCopilot initialSkill={current.code === initialCode ? initialSkill : undefined} key={current.code} demo={demo} person={current} vacancy={vacancy}
             workshops={office.workshops} today={today} commit={commit} openPerson={openPerson} />}
           <ReferralForm key={current.code + current.history.length + (referral?.stage ?? '')} person={current} vacancy={vacancy} referral={referral} today={today} commit={record} />
         </article>}

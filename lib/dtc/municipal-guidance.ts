@@ -56,6 +56,25 @@ function exercise(skill: string, title: string) {
   }
 }
 
+// Reuse the same chronological shortlist across profiles, checking enrollment per person.
+export function workshopLookup(workshops: Workshop[], today: string, through: string) {
+  const available = workshops
+    .filter(w => w.status === 'open' && validDate(w.date, today) && w.date <= through && w.enrolled.length < w.capacity)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map(workshop => ({ workshop, title: ' ' + normalizeTerm(workshop.title) + ' ', enrolled: new Set(workshop.enrolled) }))
+  const matches = new Map<string, typeof available>()
+  return (skill: string) => {
+    // Only link a workshop if its title explicitly mentions the complete requirement.
+    const phrase = ' ' + normalizeTerm(skill) + ' '
+    let options = matches.get(phrase)
+    if (!options) {
+      options = available.filter(w => w.title.includes(phrase))
+      matches.set(phrase, options)
+    }
+    return options
+  }
+}
+
 export function buildGuidance(person: Person, vacancy: Vacancy, workshops: Workshop[], today: string) {
   const comparison = compareProfile(person, vacancy)
   const questions: string[] = []
@@ -69,15 +88,11 @@ export function buildGuidance(person: Person, vacancy: Vacancy, workshops: Works
   }
   questions.push(`La oferta indica «${vacancy.location}». ¿Te acomoda esa condición o necesitas confirmar algún detalle?`)
 
-  const available = vacancyState(vacancy, today) === 'Abierta'
-    ? workshops.filter(w => w.status === 'open' && validDate(w.date, today) && w.date <= vacancy.deadline
-      && w.enrolled.length < w.capacity && !w.enrolled.includes(person.code))
-      .sort((a, b) => a.date.localeCompare(b.date))
-    : []
+  const lookup = vacancyState(vacancy, today) === 'Abierta'
+    ? workshopLookup(workshops, today, vacancy.deadline)
+    : undefined
   const actions = comparison.pending.map((skill): GuidanceAction => {
-    // Only link a workshop if its title explicitly mentions the complete requirement.
-    const phrase = ' ' + normalizeTerm(skill) + ' '
-    const workshop = available.find(w => (' ' + normalizeTerm(w.title) + ' ').includes(phrase))
+    const workshop = lookup?.(skill).find(w => !w.enrolled.has(person.code))?.workshop
     return {
       skill,
       question: `¿Has usado «${skill}» en un trabajo, curso o actividad cotidiana? ¿Qué hiciste y qué te gustaría practicar?`,

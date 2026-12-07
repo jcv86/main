@@ -102,7 +102,7 @@ export function MunicipalPeople({ office, today, initialCode, commit, add, openV
   return (
     <section>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-bold">Agenda de seguimiento</h2>
+        <h2 className="text-xl font-bold">Fichas de beneficiarios</h2>
         <button onClick={add} className="min-h-11 rounded-xl bg-teal-300 px-5 text-sm font-bold text-slate-950 hover:bg-teal-200">Nueva ficha</button>
       </div>
       <div className="grid items-start gap-5 lg:grid-cols-[1.45fr_1fr]">

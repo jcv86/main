@@ -32,8 +32,8 @@ export default function MunicipalitiesPage() {
             Úsala por tu cuenta o junto al equipo de la Oficina Municipal de Información Laboral (OMIL).
             Elige tu situación, acuerda cuándo revisar el avance y llévate una copia.
           </p>
-          <Link href="/para-municipalidades/panel" className="mt-4 inline-flex min-h-11 items-center gap-2 font-semibold text-teal-300">
-            Probar el panel municipal <ArrowRight className="h-4 w-4" aria-hidden />
+          <Link href="/para-municipalidades/panel?vista=agenda#municipal-views" className="mt-4 inline-flex min-h-11 items-center gap-2 font-semibold text-teal-300">
+            Probar el panel municipal y su agenda <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>
         </header>
         <MunicipalPlan />

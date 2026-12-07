@@ -8,6 +8,7 @@ import { resources } from '@/lib/dtc/municipal-plan'
 import type { Vacancy } from '@/lib/dtc/municipal-vacancies'
 
 type Props = {
+  initialSkill?: string
   person: Person
   vacancy: Vacancy
   workshops: Workshop[]
@@ -100,7 +101,7 @@ function AgreementForm({ action, person, vacancy, workshops, today, demo, commit
 export function MunicipalCopilot(props: Props) {
   const { person, vacancy, workshops, today, openPerson } = props
   const { focus, questions, actions } = buildGuidance(person, vacancy, workshops, today)
-  const [selected, setSelected] = useState('')
+  const [selected, setSelected] = useState(props.initialSkill ?? '')
   const action = actions.find(a => a.skill === selected) ?? actions[0]
   const last = person.history.at(-1)
   return (

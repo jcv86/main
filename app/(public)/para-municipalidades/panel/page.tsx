@@ -30,7 +30,7 @@ export default async function OfficeExample({ searchParams }: { searchParams: Pr
       duties: ['Preparar pedidos y registrar movimientos de stock.'], desirable: ['Manejo de transpaleta'],
       deadline: day(10), capacity: 2, skills: ['Inventario', 'Preparación de pedidos', 'Excel'], status: 'open', referrals: [] },
     { id: 'ventas', companyId: 'comercio', title: 'Asistente de ventas', location: 'Santiago · Presencial',
-      deadline: day(6), capacity: 1, skills: ['Atención al cliente', 'Caja'], status: 'open',
+      deadline: day(1), capacity: 1, skills: ['Atención al cliente', 'Caja'], status: 'open',
       referrals: [{ code: 'OM-102', day: day(-2), stage: 'referred' }] },
   ], workshops: [
     { id: 'excel', title: 'Excel para inventario', date: day(2), capacity: 8, status: 'open', enrolled: [], present: [] },

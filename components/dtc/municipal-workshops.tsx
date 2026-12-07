@@ -1,13 +1,18 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { displayDay, type Change, type Office } from '@/lib/dtc/municipal-office'
 
 const inputStyle = 'mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 text-base text-slate-950 [color-scheme:light]'
 const action = 'min-h-11 rounded-lg bg-teal-800 px-4 text-sm font-bold text-white hover:bg-teal-900 disabled:opacity-50'
 
-export function MunicipalWorkshops({ office, today, commit }: {
-  office: Office; today: string; commit: (change: Change) => Promise<boolean>
+export function MunicipalWorkshops({ office, today, commit, initialId }: {
+  office: Office; today: string; commit: (change: Change) => Promise<boolean>; initialId?: string
 }) {
   const [adding, setAdding] = useState(false)
+  const focusWorkshop = useCallback((article: HTMLElement | null) => {
+    if (!article) return
+    article.focus({ preventScroll: true })
+    article.scrollIntoView({ block: 'start' })
+  }, [])
   const ordered = [...office.workshops].sort((a, b) =>
     Number(b.status === 'open') - Number(a.status === 'open') || a.date.localeCompare(b.date))
   return (
@@ -30,15 +35,18 @@ export function MunicipalWorkshops({ office, today, commit }: {
       </form>}
       {!ordered.length && <p>Crea el primer taller para abrir las inscripciones.</p>}
       {ordered.map(w => {
+        const selected = w.id === initialId
         const available = office.people.filter(p => !w.enrolled.includes(p.code))
         const open = w.status === 'open'
         const full = w.enrolled.length >= w.capacity
         const canAttend = w.date <= today && open
         const status = { open: 'Abierto', finished: 'Finalizado', cancelled: 'Cancelado' }[w.status]
         return (
-          <article key={w.id} className="rounded-2xl bg-white p-5 text-slate-950 sm:p-6">
+          <article key={w.id} ref={selected ? focusWorkshop : undefined} tabIndex={selected ? -1 : undefined}
+            aria-labelledby={'workshop-title-' + w.id}
+            className={'scroll-mt-6 rounded-2xl bg-white p-5 text-slate-950 sm:p-6' + (selected ? ' ring-2 ring-teal-400' : '')}>
             <p className="text-sm font-semibold text-teal-800">{displayDay(w.date)} · {status}</p>
-            <h3 className="my-2 break-words text-xl font-bold">{w.title}</h3>
+            <h3 id={'workshop-title-' + w.id} className="my-2 break-words text-xl font-bold">{w.title}</h3>
             <p className="text-sm text-slate-600">Inscripciones {w.enrolled.length}/{w.capacity} · Asistencias {w.present.length}</p>
             {open && <div className="mt-4">
               {full ? <p>Cupos completos</p> : !available.length ? <p>Sin fichas disponibles para inscribir.</p> : (

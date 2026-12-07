@@ -1,9 +1,11 @@
 'use client'
 
 import Link from 'next/link'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, CalendarDays, Users, Briefcase, GraduationCap } from 'lucide-react'
-import { applyChange, displayDay, summarize, type Change, type PanelData } from '@/lib/dtc/municipal-office'
+import { applyChange, chileDay, displayDay, summarize, type Change, type PanelData } from '@/lib/dtc/municipal-office'
+import type { AgendaItem } from '@/lib/dtc/municipal-agenda'
+import { MunicipalAgenda, allAgenda } from './municipal-agenda'
 import { MunicipalPlan } from './municipal-plan'
 import { MunicipalPeople } from './municipal-people'
 import { MunicipalWorkshops } from './municipal-workshops'
@@ -11,7 +13,7 @@ import { MunicipalReport } from './municipal-report'
 import { MunicipalCompanies } from './municipal-companies'
 import { MunicipalVacancy } from './municipal-vacancy'
 
-const views = { people: 'Beneficiarios', companies: 'Empresas y vacantes', workshops: 'Talleres', report: 'Informe para dirección' }
+const views = { agenda: 'Mi jornada', people: 'Beneficiarios', companies: 'Empresas y vacantes', workshops: 'Talleres', report: 'Informe para dirección' }
 type View = keyof typeof views | 'add'
 type Save = (
   version: { officeId: string; userId: string; revision: number }, change: Change
@@ -20,7 +22,9 @@ type Save = (
 export function MunicipalPanel({ initial, saveAction, showCompanies = false, showCopilot = false }: { initial: PanelData; saveAction?: Save; showCompanies?: boolean; showCopilot?: boolean }) {
   const demo = !saveAction
   const [data, setData] = useState(initial)
-  const [view, setView] = useState<View>(initial.role === 'director' ? 'report' : showCompanies || showCopilot ? 'companies' : 'people')
+  const [view, setView] = useState<View>(initial.role === 'director' ? 'report' : showCompanies || showCopilot ? 'companies' : 'agenda')
+  const [agendaFilter, setAgendaFilter] = useState(allAgenda)
+  const [origin, setOrigin] = useState<AgendaItem>()
   const [newCode, setNewCode] = useState(showCopilot ? 'OM-101' : '')
   const [vacancyId, setVacancyId] = useState(showCopilot ? 'bodega' : '')
   const vacancy = data.role === 'staff' ? data.office.vacancies?.find(v => v.id === vacancyId) : undefined
@@ -28,6 +32,26 @@ export function MunicipalPanel({ initial, saveAction, showCompanies = false, sho
   const [notice, setNotice] = useState<{ message: string; error?: boolean; reload?: boolean }>()
   const saving = useRef(false)
   const { today, report } = data
+  // Roll an open agenda over at midnight in Santiago, including after a sleeping tab resumes.
+  useEffect(() => {
+    if (view !== 'agenda' || data.role !== 'staff') return
+    function updateDay() {
+      if (document.hidden) return
+      const day = chileDay()
+      if (day <= today) return
+      setAgendaFilter(allAgenda)
+      setData(previous => previous.role === 'staff' && day > previous.today
+        ? { ...previous, today: day, report: summarize(previous.office, day) } : previous)
+    }
+    updateDay()
+    const timer = window.setInterval(updateDay, 60000)
+    document.addEventListener('visibilitychange', updateDay)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', updateDay)
+    }
+  }, [view, data.role, today])
+
   const stats = [
     { label: 'Personas', number: report.people, detail: report.open + ' con seguimiento abierto', icon: Users },
     { label: 'Para revisar', number: report.overdue + report.due, detail: report.overdue + (report.overdue === 1 ? ' vencido' : ' vencidos') + ' · ' + report.due + ' para hoy', icon: CalendarDays },
@@ -35,12 +59,22 @@ export function MunicipalPanel({ initial, saveAction, showCompanies = false, sho
     { label: 'Talleres abiertos', number: report.scheduled, detail: report.finished + (report.finished === 1 ? ' finalizado' : ' finalizados'), icon: GraduationCap },
   ]
 
-  function navigate(next: View, code = '', id = '') {
+  function navigate(next: View, code = '', id = '', item?: AgendaItem) {
+    setOrigin(item)
     setNewCode(code)
     setVacancyId(id)
     setView(next)
     setNotice(undefined)
     document.getElementById('municipal-views')?.scrollIntoView({ block: 'start' })
+  }
+
+  function openAction(item: AgendaItem) {
+    if (item.kind === 'workshop') navigate('workshops', '', '', item)
+    else if (item.vacancyId) navigate('companies', item.code, item.vacancyId, item)
+    else navigate('people', item.code, '', item)
+    if (item.code && window.innerWidth < 1024) {
+      requestAnimationFrame(() => document.getElementById(item.vacancyId ? 'vacancy-person' : 'detalle-ficha')?.scrollIntoView())
+    }
   }
 
   async function commit(change: Change) {
@@ -129,14 +163,19 @@ export function MunicipalPanel({ initial, saveAction, showCompanies = false, sho
         {view === 'report' && <div className="mt-6 print:mt-0"><MunicipalReport report={report} name={data.name} today={today} demo={demo} /></div>}
         {data.role === 'staff' && view !== 'report' && (
           <fieldset disabled={busy || notice?.reload} aria-busy={busy} className="min-w-0">
+            {origin && <button onClick={() => navigate('agenda')} className="mb-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-teal-300 print:hidden">
+              <ArrowLeft size={16} aria-hidden /> Volver a mi jornada
+            </button>}
+            {view === 'agenda' && <div className="print:hidden"><MunicipalAgenda office={data.office} today={today}
+              filter={agendaFilter} setFilter={setAgendaFilter} open={openAction} /></div>}
             {view === 'people' && <div className="print:hidden"><MunicipalPeople office={data.office} today={today} initialCode={newCode}
               commit={commit} add={() => navigate('add')} openVacancy={(id, code) => navigate('companies', code, id)} /></div>}
             {view === 'companies' && <div className="print:hidden">
-              {vacancy ? <MunicipalVacancy demo={demo} key={vacancy.id} vacancy={vacancy} office={data.office} today={today}
+              {vacancy ? <MunicipalVacancy initialSkill={origin?.skill} demo={demo} key={vacancy.id} vacancy={vacancy} office={data.office} today={today}
                 initialCode={newCode} commit={commit} goBack={() => navigate('companies')} openPerson={code => navigate('people', code)} />
                 : <MunicipalCompanies demo={demo} office={data.office} today={today} commit={commit} openVacancy={id => navigate('companies', '', id)} />}
             </div>}
-            {view === 'workshops' && <div className="print:hidden"><MunicipalWorkshops office={data.office} today={today} commit={commit} /></div>}
+            {view === 'workshops' && <div className="print:hidden"><MunicipalWorkshops initialId={origin?.workshopId} office={data.office} today={today} commit={commit} /></div>}
             {view === 'add' && <MunicipalPlan busy={busy} officeDay={today} register={(code, plan) => void commit({ type: 'person', code, plan })} />}
           </fieldset>
         )}
