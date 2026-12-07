@@ -33,6 +33,7 @@ const changeSchema = z.discriminatedUnion('type', [
     type: z.literal('person'), code,
     plan: z.object({ setting: keys(settings), situation: keys(situations), role, skills: skills.optional(), date: z.iso.date() }),
   }),
+  z.object({ type: z.literal('reviewPortal'), code, id: z.uuid() }),
   z.object({ type: z.literal('profile'), code, role, skills }),
   z.object({ type: z.literal('company'), name: z.string().trim().max(100), sector: z.string().trim().max(80) }),
   z.object({

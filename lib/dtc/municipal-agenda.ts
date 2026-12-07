@@ -4,13 +4,14 @@ import { situations } from './municipal-plan'
 import { trainingOpportunities } from './municipal-training-agenda'
 import { remaining, vacancyState } from './municipal-vacancies'
 
-export type AgendaKind = 'retention' | 'follow' | 'vacancy' | 'workshop' | 'training'
+export type AgendaKind = 'portal' | 'retention' | 'follow' | 'vacancy' | 'workshop' | 'training'
 export type AgendaItem = {
   kind: AgendaKind
   date: string
   title: string
   detail: string
   code?: string
+  updateId?: string
   vacancyId?: string
   checkpoint?: Checkpoint
   skill?: string
@@ -37,7 +38,7 @@ function nextAction(person: Person) {
   }
 }
 
-const priority: Record<AgendaKind, number> = { vacancy: 0, follow: 1, retention: 2, workshop: 3, training: 4 }
+const priority: Record<AgendaKind, number> = { portal: 0, vacancy: 1, follow: 2, retention: 3, workshop: 4, training: 5 }
 
 export function buildAgenda(office: Office, today: string): AgendaItem[] {
   const through = agendaDays(today)[6]
@@ -46,6 +47,13 @@ export function buildAgenda(office: Office, today: string): AgendaItem[] {
   const vacancies = new Map(office.vacancies?.map(v => [v.id, v]))
   const workshops = new Map(office.workshops.map(w => [w.id, w]))
   for (const person of office.people) {
+    for (const update of person.portalUpdates ?? []) {
+      if (update.reviewed || update.day > today) continue
+      items.push({
+        kind: 'portal', date: update.day, code: person.code, updateId: update.id,
+        title: person.code + ' · ' + (person.role || 'Cargo por definir'), detail: update.label,
+      })
+    }
     const date = dueDate(person)
     if (!date) {
       for (const check of retentionStatus(person, today)) {

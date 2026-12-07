@@ -28,6 +28,17 @@ export default async function OfficeExample({ searchParams }: { searchParams: Pr
     { code: 'OM-106', role: 'Operación de maquinaria', situation: 'apply', setting: 'individual', created: day(-6), date: day(-2),
       history: [{ day: day(-2), outcome: 'missed', next: day(1) }] },
   ]
+  if (vista === 'portal') {
+    people[0].history.push({
+      day: today, outcome: 'planned', next: day(4), vacancyId: 'bodega', vacancy: 'Bodegas Horizonte · Auxiliar de bodega',
+      agreement: {
+        skill: 'Excel',
+        practice: 'Crea una planilla con cinco productos, sus entradas y salidas. Calcula el stock final de cada uno.',
+        proof: 'Muestra la planilla en tu próxima atención y explica cómo calculaste el saldo de un producto.',
+        training: 'Practica la suma y la resta de cantidades en Excel con datos de ejemplo.',
+      },
+    })
+  }
   // A completed observation window lets the demo show outcomes without advancing the clock.
   const cohort = monthKey(today, -4)
   const priorDay = (offset: number) => new Date(Date.parse(cohort + '-01') + offset * 86400000).toISOString().slice(0, 10)
@@ -86,6 +97,6 @@ export default async function OfficeExample({ searchParams }: { searchParams: Pr
     { id: 'interview', title: 'Práctica de entrevistas', date: today, capacity: 4, status: 'open',
       enrolled: ['OM-101', 'OM-102'], present: [] },
   ] }
-  return <MunicipalPanel showImpact={vista === 'impacto'} showTeam={vista === 'equipo'} showCopilot={vista === 'copiloto'} showCompanies={vista === 'vacantes'} initial={{ role: 'staff', name: 'Oficina de ejemplo', office, today,
+  return <MunicipalPanel showPortal={vista === 'portal'} showImpact={vista === 'impacto'} showTeam={vista === 'equipo'} showCopilot={vista === 'copiloto'} showCompanies={vista === 'vacantes'} initial={{ role: 'staff', name: 'Oficina de ejemplo', office, today,
     team: { members, userId: 'example', supervisor: true }, report: summarize(office, today), revision: 0, officeId: 'example', userId: 'example' }} />
 }

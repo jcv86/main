@@ -13,6 +13,7 @@ export default function robots(): MetadataRoute.Robots {
     "/dashboard/",
     "/despega/",
     "/mi-coach/",
+    "/municipal",
     "/perfil/",
     "/private/",
     "/settings/",

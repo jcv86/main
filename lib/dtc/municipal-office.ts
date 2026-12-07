@@ -2,6 +2,7 @@ import { validDate, type settings, type situations } from './municipal-plan'
 import { assignCases, type TeamContext, type Transfer, type teamLoads } from './municipal-team'
 import { monthKey, type Goals, type ImpactMonth } from './municipal-impact'
 import { recordRetention, type Checkpoint, type RetentionEntry, type RetentionResult } from './municipal-retention'
+import type { PortalUpdate } from './municipal-portal'
 import { parseSkills } from './municipal-match'
 import { buildGuidance } from './municipal-guidance'
 import { validPractice, type Agreement } from './municipal-copilot'
@@ -34,6 +35,7 @@ export type Person = Plan & {
   created: string
   history: FollowUp[]
   retention?: RetentionEntry[]
+  portalUpdates?: PortalUpdate[]
   ownerId?: string
   assignments?: { day: string; by: string; from?: string; to?: string }[]
 }
@@ -49,6 +51,7 @@ export type Workshop = {
 export type Office = { goals?: Record<string, Goals>; people: Person[]; workshops: Workshop[]; companies?: Company[]; vacancies?: Vacancy[] }
 export type Change =
   | VacancyChange
+  | { type: 'reviewPortal'; code: string; id: string }
   | { type: 'goals'; month: string; goals: Goals }
   | { type: 'retention'; code: string; checkpoint: Checkpoint; result: RetentionResult }
   | { type: 'assign'; transfers: Transfer[] }
@@ -92,6 +95,13 @@ export function applyChange(office: Office, change: Change, today: string, team?
     return team ? assignCases(office, change.transfers, team, today) : 'Vuelve a cargar el equipo de tu oficina.'
   }
   const { people, workshops } = office
+  if (change.type === 'reviewPortal') {
+    const person = people.find(p => p.code === change.code)
+    const update = person?.portalUpdates?.find(u => u.id === change.id)
+    if (!person || !update || update.reviewed) return 'Este aviso ya fue revisado o no corresponde a la ficha.'
+    const portalUpdates = person.portalUpdates!.map(u => u === update ? { ...u, reviewed: today } : u)
+    return { ...office, people: people.map(p => p === person ? { ...p, portalUpdates } : p) }
+  }
   if (change.type === 'guidance') {
     const { code, id, agreement, next } = change
     const person = people.find(p => p.code === code)

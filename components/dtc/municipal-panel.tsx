@@ -11,6 +11,8 @@ import { ownerOf, teamLoads } from '@/lib/dtc/municipal-team'
 import { MunicipalTeam, TeamOverview } from './municipal-team'
 import { MunicipalAgenda, allAgenda } from './municipal-agenda'
 import { MunicipalPlan } from './municipal-plan'
+import { buildPortal, type PortalUpdate } from '@/lib/dtc/municipal-portal'
+import { MunicipalPortalShell } from './municipal-portal-shell'
 import { MunicipalPeople } from './municipal-people'
 import { MunicipalWorkshops } from './municipal-workshops'
 import { MunicipalReport } from './municipal-report'
@@ -23,9 +25,10 @@ type Save = (
   version: { officeId: string; userId: string; revision: number }, change: Change
 ) => Promise<{ data: PanelData } | { error: string; reload?: boolean }>
 
-export function MunicipalPanel({ initial, saveAction, showCompanies = false, showCopilot = false, showTeam = false, showImpact = false }: { initial: PanelData; saveAction?: Save; showCompanies?: boolean; showCopilot?: boolean; showTeam?: boolean; showImpact?: boolean }) {
+export function MunicipalPanel({ initial, saveAction, showCompanies = false, showCopilot = false, showTeam = false, showImpact = false, showPortal = false }: { initial: PanelData; showPortal?: boolean; saveAction?: Save; showCompanies?: boolean; showCopilot?: boolean; showTeam?: boolean; showImpact?: boolean }) {
   const demo = !saveAction
   const [data, setData] = useState(initial)
+  const [portalOpen, setPortalOpen] = useState(showPortal)
   const [view, setView] = useState<View>(initial.role === 'director' || showImpact ? 'impact' : showTeam ? 'team' : showCompanies || showCopilot ? 'companies' : 'agenda')
   const months = useMemo(() => {
     if (view !== 'impact') return []
@@ -89,7 +92,9 @@ export function MunicipalPanel({ initial, saveAction, showCompanies = false, sho
     if (item.kind === 'workshop') navigate('workshops', '', '', item)
     else if (item.vacancyId) navigate('companies', item.code, item.vacancyId, item)
     else navigate('people', item.code, '', item)
-    if (item.kind === 'retention') {
+    if (item.kind === 'portal') {
+      requestAnimationFrame(() => document.getElementById('portal-avisos')?.scrollIntoView())
+    } else if (item.kind === 'retention') {
       requestAnimationFrame(() => document.getElementById('permanencia')?.scrollIntoView())
     } else if (item.code && window.innerWidth < 1024) {
       requestAnimationFrame(() => document.getElementById(item.vacancyId ? 'vacancy-person' : 'detalle-ficha')?.scrollIntoView())
@@ -128,6 +133,7 @@ export function MunicipalPanel({ initial, saveAction, showCompanies = false, sho
         window.scrollTo(0, 0)
       }
       const message = change.type === 'goals' ? 'Metas mensuales guardadas' :
+        change.type === 'reviewPortal' ? 'Aviso marcado como revisado' :
         change.type === 'retention' ? 'Control de ' + change.checkpoint + ' días registrado' :
         change.type === 'person' ? 'Ficha registrada · ' + change.code.toUpperCase() :
         change.type === 'assign' ? (change.transfers.length === 1 ? 'Responsable actualizado' : change.transfers.length + ' asignaciones actualizadas') : 'Cambios guardados'
@@ -142,6 +148,32 @@ export function MunicipalPanel({ initial, saveAction, showCompanies = false, sho
     }
   }
 
+  const sample = demo && data.role === 'staff' ? data.office.people.find(p => p.code === 'OM-101') : undefined
+  if (portalOpen && sample && data.role === 'staff') {
+    const portal = buildPortal(data.office, sample.code, {
+      role: 'Auxiliar de bodega', skills: ['Control de stock'], excluded: [],
+    }, today)
+    const advisor = data.team.members.find(m => m.id === sample.ownerId)?.name ?? 'Equipo municipal'
+    function addDemoUpdate(update: PortalUpdate) {
+      setData(previous => {
+        if (previous.role !== 'staff') return previous
+        const people = previous.office.people.map(person => {
+          if (person.code !== sample?.code) return person
+          const updates = person.portalUpdates ?? []
+          if (updates.some(u => u.kind === update.kind && u.target === update.target)) return person
+          return { ...person, portalUpdates: [...updates, update] }
+        })
+        return { ...previous, office: { ...previous.office, people } }
+      })
+    }
+    if (portal) return <MunicipalPortalShell data={portal} officeName={data.name} advisor={advisor} today={today}
+      onDemoUpdate={addDemoUpdate} onBack={() => {
+        setPortalOpen(false)
+        navigate('people', sample.code)
+        requestAnimationFrame(() => document.getElementById('portal-avisos')?.scrollIntoView())
+      }} />
+  }
+
   return (
     <main className="min-h-screen bg-[#080e20] text-white print:min-h-0 print:bg-white">
       <div className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-9 print:p-0">
@@ -150,6 +182,11 @@ export function MunicipalPanel({ initial, saveAction, showCompanies = false, sho
             <Link href="/para-municipalidades" className="inline-flex min-h-11 items-center gap-2 font-semibold text-teal-300">
               <ArrowLeft size={16} aria-hidden /> Despega Tu Carrera
             </Link>
+            {sample && <button type="button" disabled={busy}
+              className="min-h-11 rounded-xl border border-teal-300/60 px-4 font-semibold text-teal-200 hover:bg-teal-300/10"
+              onClick={() => { setPortalOpen(true); window.scrollTo(0, 0) }}>
+              {showPortal ? 'Volver al portal' : 'Ver portal del beneficiario'} · {sample.code}
+            </button>}
             {demo ? <Link href="/municipal" className="inline-flex min-h-11 items-center underline underline-offset-4">Ingreso de funcionarios</Link>
               : <button className="min-h-11 underline" disabled={busy} onClick={() => window.location.reload()}>Actualizar panel</button>}
           </div>
@@ -239,7 +276,7 @@ export function MunicipalPanel({ initial, saveAction, showCompanies = false, sho
             </div>}
             {view === 'agenda' && <div className="print:hidden"><MunicipalAgenda office={scoped!} today={today}
               filter={agendaFilter} setFilter={setAgendaFilter} open={openAction} /></div>}
-            {view === 'people' && <div className="print:hidden"><MunicipalPeople team={data.team} office={scoped!} today={today} initialCode={newCode}
+            {view === 'people' && <div className="print:hidden"><MunicipalPeople demo={demo} team={data.team} office={scoped!} today={today} initialCode={newCode}
               commit={commit} add={() => navigate('add')} openVacancy={(id, code) => navigate('companies', code, id)} /></div>}
             {view === 'companies' && <div className="print:hidden">
               {vacancy ? <MunicipalVacancy initialSkill={origin?.skill} demo={demo} key={vacancy.id} vacancy={vacancy} office={data.office} today={today}

@@ -6,8 +6,13 @@ import { displayDay, dueDate, endsFollowUp, historyLabels, milestones, vacancySt
 import { ownerOf, type TeamContext } from '@/lib/dtc/municipal-team'
 import { SkillsField } from './municipal-plan'
 import { HireDateField, MunicipalRetention } from './municipal-retention'
+import { MunicipalPortalStaff } from './municipal-portal-staff'
 
-const filters = ['Todos', 'Vencidos', 'Para hoy', 'Próximos', 'Cerrados'] as const
+const filters = ['Todos', 'Vencidos', 'Para hoy', 'Próximos', 'Cerrados', 'Portal'] as const
+
+function pendingUpdates(person: Person) {
+  return person.portalUpdates?.filter(update => !update.reviewed).length ?? 0
+}
 
 function bucket(person: Person, today: string) {
   const date = dueDate(person)
@@ -101,9 +106,10 @@ function CaseAssignment({ person, team, commit }: {
   )
 }
 
-export function MunicipalPeople({ office, team, today, initialCode, commit, add, openVacancy }: {
+export function MunicipalPeople({ office, team, today, initialCode, commit, add, openVacancy, demo }: {
   office: Office; today: string; initialCode: string; commit: (change: Change) => Promise<boolean>; add: () => void
   team: TeamContext
+  demo: boolean
   openVacancy: (id: string, code: string) => void
 }) {
   const { people, companies = [], vacancies = [] } = office
@@ -112,7 +118,7 @@ export function MunicipalPeople({ office, team, today, initialCode, commit, add,
   const [selected, setSelected] = useState(initialCode)
   const [drafts, setDrafts] = useState<Record<string, ProfileDraft>>({})
   const visible = people.filter(p =>
-    (filter === 'Todos' || filter === bucket(p, today)) &&
+    (filter === 'Todos' || filter === bucket(p, today) || (filter === 'Portal' && pendingUpdates(p) > 0)) &&
     (p.code + ' ' + p.role).toLowerCase().includes(query.trim().toLowerCase())
   ).sort((a, b) => (dueDate(a) || 'Z').localeCompare(dueDate(b) || 'Z') || a.code.localeCompare(b.code))
   const current = visible.find(p => p.code === selected) ?? visible[0]
@@ -174,12 +180,15 @@ export function MunicipalPeople({ office, team, today, initialCode, commit, add,
               {filters.map(key => <option key={key}>{key}</option>)}
             </select>
           </div>
-          {!visible.length && <p className="p-6">{people.length ? 'No hay fichas para esta búsqueda.' : 'Registra una ficha para comenzar.'}</p>}
+          {!visible.length && <p className="p-6">{filter === 'Portal' && !query.trim()
+            ? 'No hay avisos pendientes del portal.'
+            : people.length ? 'No hay fichas para esta búsqueda.' : 'Registra una ficha para comenzar.'}</p>}
           <ul className="max-h-[38rem] divide-y divide-slate-200 overflow-auto">
             {visible.map(p => {
               const last = p.history.at(-1)
               const due = dueDate(p)
               const owner = ownerOf(p, team.members)
+              const pending = pendingUpdates(p)
               return (
                 <li key={p.code}>
                   <button className="flex w-full items-center justify-between gap-3 whitespace-normal border-l-4 border-transparent px-4 py-4 text-left hover:bg-slate-50 aria-pressed:border-teal-700 aria-pressed:bg-teal-50"
@@ -191,6 +200,9 @@ export function MunicipalPeople({ office, team, today, initialCode, commit, add,
                       <strong className="block break-words text-sm">{p.code} · {p.role || 'Por definir'}</strong>
                       <span className="mt-1 block break-words text-xs font-medium text-teal-800">{owner && 'Responsable · '}{memberName(team, owner)}</span>
                       <span className="mt-1 block text-xs text-slate-600">{last ? historyLabels[last.outcome] : 'Ficha registrada'}</span>
+                      {pending > 0 && <span className="mt-1 inline-block rounded-md bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">
+                        Portal · {pending} {pending === 1 ? 'pendiente' : 'pendientes'}
+                      </span>}
                       {drafts[p.code] && <span className="mt-1 block text-xs font-semibold text-teal-800">Perfil en edición</span>}
                     </span>
                     <span className="shrink-0 text-right text-xs">
@@ -207,7 +219,9 @@ export function MunicipalPeople({ office, team, today, initialCode, commit, add,
           <p className="text-sm font-semibold text-teal-800">{current.code} · {settings[current.setting].label}</p>
           <h3 className="mt-2 break-words text-xl font-bold">{current.role || 'Cargo por definir'}</h3>
           <CaseAssignment key={current.code + ':' + current.ownerId} person={current} team={team} commit={commit} />
-          <MunicipalRetention key={current.code} person={current} today={today} commit={commit} />
+          <MunicipalPortalStaff key={'portal-' + current.code} person={current} demo={demo}
+            commit={filter === 'Portal' && pendingUpdates(current) === 1 ? record : commit} />
+          <MunicipalRetention key={'retention-' + current.code} person={current} today={today} commit={commit} />
           {draft ? (
             <form key={current.code} className="mt-4 rounded-xl bg-slate-50 p-3" onSubmit={event => {
               event.preventDefault()

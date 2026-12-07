@@ -88,6 +88,9 @@ export default async function ProfilePage() {
 
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline">
+              <Link href="/municipal/mi-portal">Mi portal municipal</Link>
+            </Button>
+            <Button asChild variant="outline">
               <Link href="/despega/settings">
                 <Settings className="mr-2 h-4 w-4" />
                 Preferencias
@@ -252,4 +255,4 @@ function MetricCard({
       </CardContent>
     </Card>
   )
-}
+}DTCEND

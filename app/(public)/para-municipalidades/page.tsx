@@ -22,6 +22,7 @@ export default function MunicipalitiesPage() {
         <header className="mb-9 print:hidden">
           <nav className="flex flex-wrap items-center justify-between gap-3 text-sm font-semibold">
             <Link href="/" className="inline-flex min-h-11 items-center">← Despega Tu Carrera</Link>
+            <Link href="/municipal/mi-portal" className="inline-flex min-h-11 items-center text-teal-300">Mi portal municipal</Link>
             <Link href="/municipal" className="inline-flex min-h-11 items-center gap-2 text-teal-300">Ingreso de funcionarios <ArrowRight className="h-4 w-4" aria-hidden /></Link>
           </nav>
           <p className="mb-3 mt-10 text-sm font-semibold uppercase tracking-widest text-teal-300">Municipalidades y OMIL</p>
@@ -56,6 +57,7 @@ export default function MunicipalitiesPage() {
               Consultar por un piloto municipal <ArrowRight className="h-4 w-4" aria-hidden />
               <span className="sr-only"> (abre otra pestaña)</span>
             </Link>
+            <Link href="/para-municipalidades/panel?vista=portal" className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-300 underline underline-offset-4">Probar el portal del beneficiario</Link>
             <Link href="/para-municipalidades/panel?vista=impacto#municipal-views" className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-300 underline underline-offset-4">Explorar el tablero de impacto</Link>
             <Link href="/para-municipalidades/panel?vista=equipo#municipal-views" className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-300 underline underline-offset-4">Probar la gestión de equipos y carteras</Link>
             <Link href="/para-municipalidades/panel?vista=vacantes" className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-300 underline underline-offset-4">Probar empresas, vacantes y derivaciones</Link>

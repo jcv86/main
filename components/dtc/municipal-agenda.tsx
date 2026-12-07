@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
-import { ArrowRight, Briefcase, CalendarCheck, Clock3, GraduationCap, Lightbulb, Search } from 'lucide-react'
+import { ArrowRight, Briefcase, CalendarCheck, Clock3, GraduationCap, Lightbulb, MessageCircle, Search } from 'lucide-react'
 import { agendaDays, buildAgenda, type AgendaItem, type AgendaKind } from '@/lib/dtc/municipal-agenda'
 import { normalizeTerm } from '@/lib/dtc/municipal-match'
 import { displayDay, type Office } from '@/lib/dtc/municipal-office'
 
 const types = {
+  portal: { name: 'Avisos del portal', label: 'Aviso del portal', action: 'Revisar aviso', icon: MessageCircle },
   retention: { name: 'Permanencia laboral', label: 'Permanencia', action: 'Revisar control', icon: Briefcase },
   follow: { name: 'Seguimientos', label: 'Seguimiento', action: 'Abrir ficha', icon: CalendarCheck },
   vacancy: { name: 'Vacantes por cerrar', label: 'Cierre de vacante', action: 'Revisar vacante', icon: Briefcase },
@@ -34,7 +35,7 @@ function AgendaGroup({ title, items, today, open }: {
           const late = Math.round((Date.parse(today) - Date.parse(item.date)) / 86400000)
           const due = late > 0 ? 'Hace ' + late + (late === 1 ? ' día' : ' días') : displayDay(item.date)
           return (
-            <li key={JSON.stringify([item.kind, item.code, item.vacancyId, item.workshopId, item.skill, item.checkpoint])}
+            <li key={JSON.stringify([item.kind, item.code, item.vacancyId, item.workshopId, item.skill, item.checkpoint, item.updateId])}
               className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-5 sm:px-5">
               <div className="flex min-w-0 flex-1 gap-3">
                 <div className={'mt-1 hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:flex ' +
