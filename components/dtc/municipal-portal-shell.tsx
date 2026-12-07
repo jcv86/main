@@ -4,17 +4,26 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { sendPortalAction, claimPortalAction } from '@/app/municipal/portal-actions'
 import { portalUpdate, type PortalData, type PortalIntent, type PortalUpdate } from '@/lib/dtc/municipal-portal'
+import { beneficiaryNotifications } from '@/lib/dtc/municipal-notifications'
+import { useMunicipalInbox, type PortalSnapshot } from './use-municipal-inbox'
+import { MunicipalNotifications } from './municipal-notifications'
 import { MunicipalPortal } from './municipal-portal'
 
 type Props = { data: PortalData; officeName: string; advisor: string; today: string } & (
-  | { onBack: () => void; onDemoUpdate: (update: PortalUpdate) => void; linkId?: never; warning?: never }
+  | { demoRead: string[]; onDemoRead: (ids: string[]) => void; onBack: () => void; onDemoUpdate: (update: PortalUpdate) => void; linkId?: never; warning?: never }
   | { linkId: string; warning: string; onBack?: never; onDemoUpdate?: never }
 )
 
 export function MunicipalPortalShell(props: Props) {
   const [error, setError] = useState('')
   const [saved, setSaved] = useState<PortalUpdate[]>([])
-  const { data, today, officeName, advisor } = props
+  const [latest, setLatest] = useState<PortalSnapshot>()
+  const inbox = useMunicipalInbox(props.onBack ? null : { audience: 'beneficiary', scope: props.linkId }, result => {
+    if (result.status === 'beneficiary') setLatest(result.snapshot)
+  })
+  const { data, today, officeName, advisor, warning } = latest ?? props
+  const visible = { ...data, updates: [...data.updates, ...saved.filter(u => !data.updates.some(row => row.id === u.id))] }
+  const items = beneficiaryNotifications(visible, today)
   async function submit(intent: PortalIntent) {
     setError('')
     try {
@@ -45,11 +54,23 @@ export function MunicipalPortalShell(props: Props) {
         {props.onBack && <p className="mb-6 rounded-xl border border-teal-300/25 bg-teal-300/10 px-4 py-3 text-sm leading-6 text-teal-100">
           <strong>Demostración con datos ficticios.</strong> Envía un aviso y cambia a la vista del orientador para revisarlo. Al recargar se borran los cambios.
         </p>}
-        {props.warning && <p role="status" className="mb-6 rounded-xl bg-amber-50 p-4 text-sm text-amber-950">{props.warning}</p>}
+        {warning && <p role="status" className="mb-6 rounded-xl bg-amber-50 p-4 text-sm text-amber-950">{warning}</p>}
         {error && <div role="alert" className="fixed inset-x-4 bottom-5 z-50 mx-auto flex max-w-xl items-center justify-between gap-3 rounded-xl bg-red-100 p-4 text-sm text-red-950 shadow-lg">
           {error}<button className="min-h-11 font-bold underline" onClick={() => setError('')}>Cerrar</button>
         </div>}
-        <MunicipalPortal data={{ ...data, updates: [...data.updates, ...saved] }} today={today}
+        <MunicipalNotifications items={items} today={today}
+          read={props.onBack ? props.demoRead : inbox.read}
+          markRead={props.onBack ? props.onDemoRead : inbox.markRead}
+          error={inbox.error} onOpen={item => {
+            const target = item.anchor
+            if (!target) return
+            requestAnimationFrame(() => {
+              const element = document.getElementById(target)
+              element?.focus({ preventScroll: true })
+              element?.scrollIntoView({ block: 'start' })
+            })
+          }} />
+        <MunicipalPortal data={visible} today={today}
           advisor={advisor} officeName={officeName} submit={submit} demo={!!props.onBack} />
       </div>
     </main>

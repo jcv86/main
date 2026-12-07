@@ -114,7 +114,7 @@ export function MunicipalPortal({ data, officeName, advisor, today, submit, demo
         <p className="text-slate-300">{advisor ? 'Te acompaña ' + advisor : 'Te acompaña el equipo municipal'}</p>
       </header>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-        <section className={panel}>
+        <section tabIndex={-1} id="mi-compromiso" className={panel}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-bold text-teal-800">{task?.origin === 'agreement' ? 'Mi compromiso con la oficina' :
               task?.origin === 'plan' ? 'Próximo paso sugerido' : 'Mi próximo paso'}</h2>
@@ -186,7 +186,7 @@ export function MunicipalPortal({ data, officeName, advisor, today, submit, demo
             {!vacancies.length && <p className="mt-3 text-slate-600">Por ahora no hay vacantes sugeridas. Revisa con la oficina qué cargos y competencias incluir en tu ficha.</p>}
             <ul className="mt-2 divide-y divide-slate-200">
               {vacancies.map(job => (
-                <li key={job.id} className="py-5 last:pb-0">
+                <li key={job.id} tabIndex={-1} id={'vacante-' + job.id} className="scroll-mt-6 py-5 last:pb-0">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <h3 className="text-lg font-bold">{job.title}</h3>
@@ -215,7 +215,7 @@ export function MunicipalPortal({ data, officeName, advisor, today, submit, demo
                 <h3 className="border-b border-slate-200 pb-2 font-bold text-teal-800">{index === 0 ? 'Mis inscripciones' : 'Talleres sugeridos'}</h3>
                 <ul className="divide-y divide-slate-200">
                   {group.map(workshop => (
-                    <li key={workshop.id} className="space-y-2 py-4 last:pb-0">
+                    <li key={workshop.id} tabIndex={-1} id={'taller-' + workshop.id} className="scroll-mt-6 space-y-2 py-4 last:pb-0">
                       <p className="font-semibold text-slate-600"><time dateTime={workshop.date}>{when(workshop.date, today)}</time> · {workshop.status}</p>
                       <h4 className="text-lg font-bold">{workshop.title}</h4>
                       {workshop.reason && <p className="text-slate-700">{workshop.reason}</p>}
@@ -242,7 +242,7 @@ export function MunicipalPortal({ data, officeName, advisor, today, submit, demo
               ))}
             </ul>
           </section>
-          <section id="mis-avisos" className={panel}>
+          <section tabIndex={-1} id="mis-avisos" className={panel}>
             <h2 className={title}><MessageSquare size={19} className="text-teal-800" aria-hidden />Mis avisos</h2>
             <p className="mt-2 text-slate-600">{updates.length ? 'Pendientes de revisión · ' + pending : 'Aquí verás los avisos que compartas con la oficina.'}</p>
             <ul className="mt-2 divide-y divide-slate-200">

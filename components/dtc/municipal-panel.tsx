@@ -12,6 +12,9 @@ import { MunicipalTeam, TeamOverview } from './municipal-team'
 import { MunicipalAgenda, allAgenda } from './municipal-agenda'
 import { MunicipalPlan } from './municipal-plan'
 import { buildPortal, type PortalUpdate } from '@/lib/dtc/municipal-portal'
+import { staffNotifications } from '@/lib/dtc/municipal-notifications'
+import { MunicipalNotifications } from './municipal-notifications'
+import { useMunicipalInbox } from './use-municipal-inbox'
 import { MunicipalPortalShell } from './municipal-portal-shell'
 import { MunicipalPeople } from './municipal-people'
 import { MunicipalWorkshops } from './municipal-workshops'
@@ -41,6 +44,13 @@ export function MunicipalPanel({ initial, saveAction, showCompanies = false, sho
     const people = data.office.people.filter(p => (ownerOf(p, data.team.members) ?? 'unassigned') === portfolio)
     return { ...data.office, people }
   }, [data, portfolio])
+  const [demoReads, setDemoReads] = useState<Record<string, string[]>>({})
+  const remember = (key: string, ids: string[]) => setDemoReads(previous => ({
+    ...previous, [key]: [...new Set([...(previous[key] ?? []), ...ids])],
+  }))
+  const [destination, setDestination] = useState(0)
+  const [newRevision, setNewRevision] = useState(0)
+  const alerts = useMemo(() => scoped ? staffNotifications(scoped, data.today) : [], [scoped, data.today])
   const openCount = scoped?.people.filter(p => dueDate(p)).length ?? 0
   const [agendaFilter, setAgendaFilter] = useState(allAgenda)
   const [origin, setOrigin] = useState<AgendaItem>()
@@ -51,6 +61,13 @@ export function MunicipalPanel({ initial, saveAction, showCompanies = false, sho
   const [notice, setNotice] = useState<{ message: string; error?: boolean; reload?: boolean }>()
   const saving = useRef(false)
   const { today, report } = data
+  const inbox = useMunicipalInbox(!demo && data.role === 'staff'
+    ? { audience: 'staff', scope: data.officeId, userId: data.userId, revision: data.revision } : null, result => {
+    if (result.status !== 'staff' || !result.panel || data.role !== 'staff' || result.panel.revision <= data.revision) return
+    // Do not replace a form the advisor may be editing.
+    if (view === 'agenda' && !saving.current && !notice?.reload) setData(result.panel)
+    else setNewRevision(result.panel.revision)
+  })
   // Roll an open agenda over at midnight in Santiago, including after a sleeping tab resumes.
   useEffect(() => {
     if ((view !== 'agenda' && view !== 'impact') || data.role !== 'staff') return
@@ -167,6 +184,7 @@ export function MunicipalPanel({ initial, saveAction, showCompanies = false, sho
       })
     }
     if (portal) return <MunicipalPortalShell data={portal} officeName={data.name} advisor={advisor} today={today}
+      demoRead={demoReads.portal ?? []} onDemoRead={ids => remember('portal', ids)}
       onDemoUpdate={addDemoUpdate} onBack={() => {
         setPortalOpen(false)
         navigate('people', sample.code)
@@ -197,6 +215,24 @@ export function MunicipalPanel({ initial, saveAction, showCompanies = false, sho
             </div>
             {demo && <p className="max-w-sm text-sm leading-6 text-slate-300">Demostración con datos ficticios. Los cambios se reinician al recargar. Usa solo ejemplos.</p>}
           </div>
+          {data.role === 'staff' && <fieldset disabled={busy || notice?.reload} className="min-w-0">
+            {newRevision > data.revision && <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-950">
+              Hay cambios en tu oficina. Al actualizar perderás los datos sin guardar.
+              <button type="button" className="min-h-11 font-semibold underline" onClick={() => window.location.reload()}>Actualizar notificaciones y panel</button>
+            </div>}
+            <MunicipalNotifications key={data.userId} items={alerts} today={today}
+              read={demo ? demoReads[data.userId] ?? [] : inbox.read}
+              markRead={demo ? ids => remember(data.userId, ids) : inbox.markRead} error={inbox.error}
+              onOpen={alert => {
+                if (!alert.item) return
+                setDestination(previous => previous + 1)
+                openAction(alert.item)
+                if (alert.item.kind !== 'portal' && alert.item.kind !== 'retention' && alert.item.kind !== 'workshop') {
+                  requestAnimationFrame(() => document.getElementById(alert.item?.code
+                    ? alert.item.vacancyId ? 'vacancy-person' : 'detalle-ficha' : 'municipal-views')?.scrollIntoView())
+                }
+              }} />
+          </fieldset>}
           {data.role === 'staff' && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-sm">
             <p>Indicadores de la oficina</p>
             {demo ? <label className="flex max-w-full flex-wrap items-center gap-2">Simular perfil
@@ -276,14 +312,14 @@ export function MunicipalPanel({ initial, saveAction, showCompanies = false, sho
             </div>}
             {view === 'agenda' && <div className="print:hidden"><MunicipalAgenda office={scoped!} today={today}
               filter={agendaFilter} setFilter={setAgendaFilter} open={openAction} /></div>}
-            {view === 'people' && <div className="print:hidden"><MunicipalPeople demo={demo} team={data.team} office={scoped!} today={today} initialCode={newCode}
+            {view === 'people' && <div className="print:hidden"><MunicipalPeople key={destination} demo={demo} team={data.team} office={scoped!} today={today} initialCode={newCode}
               commit={commit} add={() => navigate('add')} openVacancy={(id, code) => navigate('companies', code, id)} /></div>}
             {view === 'companies' && <div className="print:hidden">
-              {vacancy ? <MunicipalVacancy initialSkill={origin?.skill} demo={demo} key={vacancy.id} vacancy={vacancy} office={data.office} today={today}
+              {vacancy ? <MunicipalVacancy initialSkill={origin?.skill} demo={demo} key={vacancy.id + '-' + destination} vacancy={vacancy} office={data.office} today={today}
                 initialCode={newCode} commit={commit} goBack={() => navigate('companies')} openPerson={code => navigate('people', code)} />
                 : <MunicipalCompanies demo={demo} office={data.office} today={today} commit={commit} openVacancy={id => navigate('companies', '', id)} />}
             </div>}
-            {view === 'workshops' && <div className="print:hidden"><MunicipalWorkshops initialId={origin?.workshopId} office={data.office} today={today} commit={commit} /></div>}
+            {view === 'workshops' && <div className="print:hidden"><MunicipalWorkshops key={destination} initialId={origin?.workshopId} office={data.office} today={today} commit={commit} /></div>}
             {view === 'add' && <MunicipalPlan busy={busy} officeDay={today} register={(code, plan) => void commit({ type: 'person', code, plan })} />}
           </fieldset>
         )}
