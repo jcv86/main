@@ -1,9 +1,14 @@
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { ArrowRight, Bell, Check, ChevronDown } from 'lucide-react'
 import type { MunicipalNotification } from '@/lib/dtc/municipal-notifications'
+import { MunicipalPushSettings } from './municipal-push-settings'
+import type { PushAudience } from '@/lib/dtc/municipal-push'
 import { displayDay } from '@/lib/dtc/municipal-office'
 
 type Props = {
+  audience: PushAudience
+  scope: string
+  demo: boolean
   items: MunicipalNotification[]
   today: string
   onOpen: (item: MunicipalNotification) => void
@@ -34,13 +39,30 @@ function Stamp({ item, today }: { item: MunicipalNotification; today: string }) 
   )
 }
 
-export function MunicipalNotifications({ items, today, onOpen, read, markRead, error }: Props) {
+export function MunicipalNotifications({ audience, scope, demo, items, today, onOpen, read, markRead, error }: Props) {
   const region = useId()
   const toggle = useRef<HTMLButtonElement>(null)
   const activeFilter = useRef<HTMLButtonElement>(null)
   const [expanded, setExpanded] = useState(false)
   const [unreadOnly, setUnreadOnly] = useState(true)
   const [limit, setLimit] = useState(pageSize)
+  useEffect(() => {
+    if (demo) return
+    const reveal = () => {
+      setExpanded(true)
+      setUnreadOnly(false)
+      requestAnimationFrame(() => {
+        toggle.current?.focus({ preventScroll: true })
+        toggle.current?.closest('section')?.scrollIntoView({ block: 'start' })
+      })
+    }
+    if (new URLSearchParams(window.location.search).get('avisos') === '1') reveal()
+    function openFromPush(event: MessageEvent) {
+      if (event.data?.type === 'dtc-open-inbox' && event.data.audience === audience) reveal()
+    }
+    navigator.serviceWorker?.addEventListener('message', openFromPush)
+    return () => navigator.serviceWorker?.removeEventListener('message', openFromPush)
+  }, [audience, demo])
   const seen = new Set(read)
   const ordered = [...items].sort((a, b) => priority[a.priority].rank - priority[b.priority].rank || a.date.localeCompare(b.date))
   const unread = ordered.filter(item => !seen.has(item.id))
@@ -141,6 +163,7 @@ export function MunicipalNotifications({ items, today, onOpen, read, markRead, e
             onClick={() => setLimit(limit + pageSize)}>Ver más · {visible.length - limit} restantes</button>}
         </>}
       </div>
+      <MunicipalPushSettings audience={audience} scope={scope} items={unread} demo={demo} />
     </section>
   )
 }

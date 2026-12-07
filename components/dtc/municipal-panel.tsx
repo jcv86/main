@@ -220,7 +220,7 @@ export function MunicipalPanel({ initial, saveAction, showCompanies = false, sho
               Hay cambios en tu oficina. Al actualizar perderás los datos sin guardar.
               <button type="button" className="min-h-11 font-semibold underline" onClick={() => window.location.reload()}>Actualizar notificaciones y panel</button>
             </div>}
-            <MunicipalNotifications key={data.userId} items={alerts} today={today}
+            <MunicipalNotifications audience="staff" scope={data.officeId} demo={demo} key={data.userId} items={alerts} today={today}
               read={demo ? demoReads[data.userId] ?? [] : inbox.read}
               markRead={demo ? ids => remember(data.userId, ids) : inbox.markRead} error={inbox.error}
               onOpen={alert => {

@@ -58,7 +58,7 @@ export function MunicipalPortalShell(props: Props) {
         {error && <div role="alert" className="fixed inset-x-4 bottom-5 z-50 mx-auto flex max-w-xl items-center justify-between gap-3 rounded-xl bg-red-100 p-4 text-sm text-red-950 shadow-lg">
           {error}<button className="min-h-11 font-bold underline" onClick={() => setError('')}>Cerrar</button>
         </div>}
-        <MunicipalNotifications items={items} today={today}
+        <MunicipalNotifications audience="beneficiary" scope={props.linkId ?? 'example'} demo={!!props.onBack} items={items} today={today}
           read={'demoRead' in props ? props.demoRead : inbox.read}
           markRead={'onDemoRead' in props ? props.onDemoRead : inbox.markRead}
           error={inbox.error} onOpen={item => {

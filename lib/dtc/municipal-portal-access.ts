@@ -24,8 +24,8 @@ function strings(value: unknown): string[] {
     .map(item => item.trim()).slice(0, 25)
 }
 
-async function readProfile(client: Awaited<ReturnType<typeof createClient>>, userId: string) {
-  // These reads use the beneficiary's session, never municipal service credentials.
+export async function readMunicipalProfile(client: Pick<Awaited<ReturnType<typeof createClient>>, 'from'>, userId: string) {
+  // Interactive views use the account session. The scheduled worker supplies only the verified recipient ID.
   const [objective, identity, cv] = await Promise.all([
     client.from('career_search_intents').select(OBJECTIVE_COLUMNS)
       .eq('user_id', userId).eq('is_primary', true).eq('is_active', true).maybeSingle(),
@@ -73,7 +73,7 @@ export async function readPortal() {
   const person = records.people.find(p => p.code === link.case_code)
   if (!person) return 'unavailable' as const
   const [personal, advisor] = await Promise.all([
-    readProfile(client, userId),
+    readMunicipalProfile(client, userId),
     person.ownerId ? admin.from('municipal_members').select('display_name')
       .eq('office_id', link.office_id).eq('user_id', person.ownerId)
       .in('role', ['staff', 'supervisor']).maybeSingle() : null,
