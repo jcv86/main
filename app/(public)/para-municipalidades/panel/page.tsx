@@ -1,3 +1,4 @@
+import { adaptivePlans } from '@/lib/dtc/municipal-adaptive'
 import { MunicipalPanel } from '@/components/dtc/municipal-panel'
 import { monthKey } from '@/lib/dtc/municipal-impact'
 import { chileDay, summarize, type Office, type Person } from '@/lib/dtc/municipal-office'
@@ -7,8 +8,9 @@ export const metadata = { title: 'Demostración del panel municipal', robots: { 
 
 export default async function OfficeExample({ searchParams }: { searchParams: Promise<{ vista?: string }> }) {
   const { vista } = await searchParams
+  const plans = vista === 'planes'
   const interventions = vista === 'intervenciones'
-  const preventive = vista === 'prevencion' || interventions
+  const preventive = vista === 'prevencion' || interventions || plans
   const today = chileDay()
   const day = (offset: number) => new Date(Date.parse(today) + offset * 86400000).toISOString().slice(0, 10)
   const members = [
@@ -42,10 +44,12 @@ export default async function OfficeExample({ searchParams }: { searchParams: Pr
     })
   }
   if (preventive) people[5].history.push({ day: today, outcome: 'missed', next: day(1) })
-  if (interventions) {
+  if (interventions || plans) {
     people[4].history.unshift({ day: day(-9), outcome: 'support', next: day(-8) })
     people[4].interventions = [{ id: 'a0000000-0000-4000-8000-000000000105', by: members[1].id,
       day: day(-8), due: day(-1), signalId: 'example-support', need: 'support', action: 'barrier' }]
+  }
+  if (interventions) {
     // Separate fictional cases for each alternative, with two unresolved outcomes per group.
     for (let i = 0; i < 70; i++) {
       const past = (delta: number) => day(-190 + Math.floor(i / 2) + delta)
@@ -141,6 +145,21 @@ export default async function OfficeExample({ searchParams }: { searchParams: Pr
     { id: 'interview', title: 'Práctica de entrevistas', date: today, capacity: 4, status: 'open',
       enrolled: ['OM-101', 'OM-102'], present: [] },
   ] }
-  return <MunicipalPanel showInterventions={interventions} showPrevention={vista === 'prevencion'} showPortal={vista === 'portal'} showImpact={vista === 'impacto'} showTeam={vista === 'equipo'} showCopilot={vista === 'copiloto'} showCompanies={vista === 'vacantes'} initial={{ role: 'staff', name: 'Oficina de ejemplo', office, today,
+  if (plans) {
+    // Recreate the proposal before the request for help, so the new evidence requires review.
+    const before = adaptivePlans(office, today)
+    for (const index of [0, 1]) {
+      const person = people[index]
+      const proposal = before.find(p => p.person.code === person.code)?.proposal
+      if (proposal) person.planReviews = [{ id: 'c0000000-0000-4000-8000-00000000010' + (index + 1),
+        day: today, by: members[0].id, proposal, decision: 'approve', date: proposal.date, action: proposal.action }]
+    }
+    people[0].portalUpdates = [{ id: 'd0000000-0000-4000-8000-000000000101', day: today, kind: 'help',
+      target: 'agreement-1', label: 'Necesito ayuda con la planilla' }]
+    people[2].interventions = [{ id: 'e0000000-0000-4000-8000-000000000103', by: members[0].id,
+      day: day(-8), due: day(-1), signalId: 'example-training', need: 'training', action: 'session',
+      result: { day: today, by: members[0].id, outcome: 'notAchieved' } }]
+  }
+  return <MunicipalPanel showPlans={plans} showInterventions={interventions} showPrevention={vista === 'prevencion'} showPortal={vista === 'portal'} showImpact={vista === 'impacto'} showTeam={vista === 'equipo'} showCopilot={vista === 'copiloto'} showCompanies={vista === 'vacantes'} initial={{ role: 'staff', name: 'Oficina de ejemplo', office, today,
     team: { members, userId: 'example', supervisor: true }, report: summarize(office, today), revision: 0, officeId: 'example', userId: 'example' }} />
 }

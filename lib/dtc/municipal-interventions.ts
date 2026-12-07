@@ -37,11 +37,17 @@ export type InterventionOutcome = 'achieved' | 'notAchieved' | 'unknown'
 export type Intervention = {
   id: string; day: string; due: string; by: string; need: InterventionNeed; action: InterventionAction
   signalId: string; suggested?: InterventionAction
-  result?: { day: string; by: string; outcome: InterventionOutcome }
+  result?: { day: string; by: string; outcome: InterventionOutcome; historyCount?: number; portalCount?: number }
 }
 export type InterventionChange =
   | { type: 'intervene'; code: string; signalId: string; action: InterventionAction }
   | { type: 'interventionResult'; code: string; id: string; outcome: InterventionOutcome }
+
+export function newIntervention(day: string, by: string, need: InterventionNeed, action: InterventionAction,
+  signalId: string, suggested?: InterventionAction | null): Intervention {
+  const due = new Date(Date.parse(day) + 7 * 86400000).toISOString().slice(0, 10)
+  return { id: crypto.randomUUID(), day, due, by, need, signalId, action, ...(suggested && { suggested }) }
+}
 
 export function interventionCandidates(office: Office, today: string) {
   const histories = new Map(office.people.map(p => [p.code, p.interventions ?? []]))
@@ -62,16 +68,15 @@ export function changeInterventions(office: Office, change: InterventionChange, 
     const { need } = signal
     if (!interventionCatalog[need].actions.includes(change.action)) return 'La acción no corresponde a esta necesidad.'
     const suggested = interventionEngine(office, today).recommend(need, person.code).action
-    const due = new Date(Date.parse(today) + 7 * 86400000).toISOString().slice(0, 10)
-    interventions = [...history, { id: crypto.randomUUID(), day: today, due, by, need, signalId: signal.id,
-      action: change.action, ...(suggested && { suggested }) }]
+    interventions = [...history, newIntervention(today, by, need, change.action, signal.id, suggested)]
   } else {
     const row = history.find(r => r.id === change.id)
     if (!row || row.day > today || (row.result && row.result.outcome !== 'unknown')) return 'Revisa el historial de la intervención.'
     const { outcome } = change
     if (!['achieved', 'notAchieved', 'unknown'].includes(outcome) || row.result?.outcome === outcome) return 'Revisa el resultado.'
     if (outcome !== 'achieved' && today <= row.due) return 'Espera a que termine el plazo para confirmar este resultado.'
-    interventions = history.map(r => r === row ? { ...r, result: { outcome, by, day: today } } : r)
+    interventions = history.map(r => r === row ? { ...r, result: { outcome, by, day: today,
+      historyCount: person.history.length, portalCount: person.portalUpdates?.length ?? 0 } } : r)
   }
   return { ...office, people: office.people.map(p => p === person ? { ...p, interventions } : p) }
 }

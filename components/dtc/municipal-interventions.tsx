@@ -21,6 +21,7 @@ type Props = {
   analytics: ReactNode
   demo: boolean
   followUp?: boolean
+  initialCode?: string
 }
 const tabs = { suggested: 'Por realizar', pending: 'Seguimiento', history: 'Historial' }
 const destinations = { person: 'Abrir ficha', portal: 'Revisar aviso', vacancy: 'Abrir vacante', workshop: 'Abrir taller' }
@@ -158,10 +159,10 @@ function FollowUp({ entry, person, today, author, commit, demo }: Pick<Props, 't
   )
 }
 
-export function MunicipalInterventions({ office, today, team, signals, engine, commit, open, analytics, demo, followUp }: Props) {
+export function MunicipalInterventions({ office, today, team, signals, engine, commit, open, analytics, demo, followUp, initialCode }: Props) {
   const [tab, setTab] = useState<keyof typeof tabs>(followUp ? 'pending' : 'suggested')
   const [need, setNeed] = useState<InterventionNeed | ''>('')
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(initialCode ?? '')
   const [limit, setLimit] = useState(pageSize)
   const [notice, setNotice] = useState('')
   const people = new Map(office.people.map(person => [person.code, person]))

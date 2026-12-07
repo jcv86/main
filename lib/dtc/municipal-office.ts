@@ -1,3 +1,4 @@
+import { changeAdaptivePlan, type AdaptiveChange, type PlanReview } from './municipal-adaptive'
 import { changeInterventions, type Intervention, type InterventionChange } from './municipal-interventions'
 import { validDate, type settings, type situations } from './municipal-plan'
 import { assignCases, type TeamContext, type Transfer, type teamLoads } from './municipal-team'
@@ -39,6 +40,7 @@ export type Person = Plan & {
   history: FollowUp[]
   retention?: RetentionEntry[]
   portalUpdates?: PortalUpdate[]
+  planReviews?: PlanReview[]
   interventions?: Intervention[]
   prevention?: PreventionReview[]
   ownerId?: string
@@ -56,6 +58,7 @@ export type Workshop = {
 export type Office = { goals?: Record<string, Goals>; people: Person[]; workshops: Workshop[]; companies?: Company[]; vacancies?: Vacancy[] }
 export type Change =
   | VacancyChange
+  | AdaptiveChange
   | InterventionChange
   | PreventionChange
   | { type: 'reviewPortal'; code: string; id: string }
@@ -88,6 +91,7 @@ export function endsFollowUp(outcome: Outcome) {
 
 // Apply one intent to a freshly loaded revision. Never accept a replacement roster from the client.
 export function applyChange(office: Office, change: Change, today: string, team?: TeamContext): Office | string {
+  if (change.type === 'planReview' || change.type === 'planStep') return changeAdaptivePlan(office, change, today, team)
   if (change.type === 'intervene' || change.type === 'interventionResult') return changeInterventions(office, change, today, team)
   if (change.type === 'prevention') return reviewSignal(office, change, today, team)
   if (change.type === 'goals') {

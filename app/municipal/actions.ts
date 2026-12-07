@@ -17,7 +17,13 @@ const transfer = z.object({ code, ownerId: z.uuid().nullable() })
   .refine(row => row.ownerId !== undefined)
   .transform(row => ({ code: row.code, ownerId: row.ownerId }))
 const target = z.number().int().min(1).max(100000)
-const changeSchema = z.discriminatedUnion('type', [
+const planKey = z.string().min(1).max(120)
+const planReview = z.discriminatedUnion('decision', [
+    z.strictObject({ type: z.literal('planReview'), code, key: planKey, decision: z.literal('approve'), action: keys(actionLabels), date: z.iso.date() }),
+    z.strictObject({ type: z.literal('planReview'), code, key: planKey, decision: z.literal('dismiss') }),
+])
+const otherChanges = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('planStep'), code, id: z.uuid(), decision: z.enum(['done', 'cancel']) }),
   z.object({
     type: z.literal('goals'), month: z.string().regex(/^\d{4}-\d{2}$/),
     goals: z.object({ hires: target, interviews: target, participants: target }),
@@ -64,6 +70,8 @@ const changeSchema = z.discriminatedUnion('type', [
   z.object({ type: z.enum(['enroll', 'withdraw', 'attend', 'absent']), id: z.uuid(), code }),
   z.object({ type: z.enum(['finish', 'cancel']), id: z.uuid() }),
 ])
+
+const changeSchema = z.union([planReview, otherChanges])
 
 export async function saveMunicipalChange(
   version: { userId: string; officeId: string; revision: number },

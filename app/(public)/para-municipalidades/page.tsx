@@ -59,6 +59,7 @@ export default function MunicipalitiesPage() {
             </Link>
             <Link href="/para-municipalidades/panel?vista=prevencion#municipal-views" className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-300 underline underline-offset-4">Explorar el seguimiento preventivo</Link>
             <Link href="/para-municipalidades/panel?vista=intervenciones#municipal-views" className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-300 underline underline-offset-4">Comparar intervenciones y medir resultados</Link>
+            <Link href="/para-municipalidades/panel?vista=planes#municipal-views" className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-300 underline underline-offset-4">Probar los planes adaptativos</Link>
             <Link href="/para-municipalidades/panel?vista=portal" className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-300 underline underline-offset-4">Probar el portal del beneficiario</Link>
             <Link href="/para-municipalidades/panel?vista=impacto#municipal-views" className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-300 underline underline-offset-4">Explorar el tablero de impacto</Link>
             <Link href="/para-municipalidades/panel?vista=equipo#municipal-views" className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-300 underline underline-offset-4">Probar la gestión de equipos y carteras</Link>
