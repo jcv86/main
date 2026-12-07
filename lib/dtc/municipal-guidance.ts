@@ -68,7 +68,14 @@ export function workshopLookup(workshops: Workshop[], today: string, through: st
     const phrase = ' ' + normalizeTerm(skill) + ' '
     let options = matches.get(phrase)
     if (!options) {
-      options = available.filter(w => w.title.includes(phrase))
+      options = available.filter(w => {
+        const position = w.title.indexOf(phrase)
+        if (position < 0) return false
+        // In “Excel para inventario”, inventory is the context, not a second course.
+        const topic = w.title.replace(/^ (?:curso|taller|capacitacion) (?:de |en )?/, ' ')
+        const context = topic.search(/ (?:para|aplicad[oa]s? a) /)
+        return context <= 0 || position < w.title.length - topic.length + context
+      })
       matches.set(phrase, options)
     }
     return options

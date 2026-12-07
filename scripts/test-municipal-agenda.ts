@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { buildAgenda } from '../lib/dtc/municipal-agenda'
-import type { Office, Person, Workshop } from '../lib/dtc/municipal-office'
+import { applyChange, type Office, type Person, type Workshop } from '../lib/dtc/municipal-office'
 import type { Vacancy } from '../lib/dtc/municipal-vacancies'
 
 const today = '2026-12-29'
@@ -65,5 +65,20 @@ assert.deepEqual(training(person, workshop, {
   ...vacancy, referrals: [{ code: person.code, stage: 'referred', day: today }],
 }), [])
 assert.deepEqual(buildAgenda({ people: [], workshops: [], vacancies: [{ ...vacancy, deadline: later }] }, today), [])
+
+const inventoryClass = { ...workshop, title: 'Excel para inventario' }
+assert.deepEqual(training({ ...person, skills: ['Excel'] }, inventoryClass), [])
+assert.deepEqual(training(person, inventoryClass).map(item => item.skill), ['Excel'])
+const assigned = applyChange(office, {
+  type: 'guidance', code: moved.code, id: vacancy.id, next: last,
+  agreement: { skill: 'Excel', practice: 'Crear una planilla', proof: 'Suma de pedidos', training: 'Fórmulas de Excel', workshopId: workshop.id },
+}, today)
+if (typeof assigned === 'string') throw new Error(assigned)
+const updated = buildAgenda(assigned, today)
+assert.equal(updated.some(i => i.kind === 'training'), false)
+assert.equal(updated.find(i => i.kind === 'follow')?.detail.includes('Suma de pedidos'), true)
+const finished = applyChange(assigned, { type: 'follow', code: moved.code, outcome: 'closed', next: '' }, today)
+if (typeof finished === 'string') throw new Error(finished)
+assert.equal(buildAgenda(finished, today).some(i => i.kind === 'follow'), false)
 
 console.log('Agenda municipal OK')
