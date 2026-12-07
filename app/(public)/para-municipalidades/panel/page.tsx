@@ -28,9 +28,9 @@ export default async function OfficeExample({ searchParams }: { searchParams: Pr
     { code: 'OM-106', role: 'Operación de maquinaria', situation: 'apply', setting: 'individual', created: day(-6), date: day(-2),
       history: [{ day: day(-2), outcome: 'missed', next: day(1) }] },
   ]
-  if (vista === 'portal') {
+  if (vista === 'portal' || vista === 'prevencion') {
     people[0].history.push({
-      day: today, outcome: 'planned', next: day(4), vacancyId: 'bodega', vacancy: 'Bodegas Horizonte · Auxiliar de bodega',
+      day: today, outcome: 'planned', next: day(vista === 'prevencion' ? 2 : 4), vacancyId: 'bodega', vacancy: 'Bodegas Horizonte · Auxiliar de bodega',
       agreement: {
         skill: 'Excel',
         practice: 'Crea una planilla con cinco productos, sus entradas y salidas. Calcula el stock final de cada uno.',
@@ -38,6 +38,25 @@ export default async function OfficeExample({ searchParams }: { searchParams: Pr
         training: 'Practica la suma y la resta de cantidades en Excel con datos de ejemplo.',
       },
     })
+  }
+  if (vista === 'prevencion') {
+    people[5].history.push({ day: today, outcome: 'missed', next: day(1) })
+    // Only this demo has a historical sample. Closed cases never enter the action list.
+    for (let i = 0; i < 36; i++) {
+      const past = (delta: number) => day(-250 + i + delta)
+      const history: Person['history'] = [
+        { day: past(1), outcome: 'missed', next: past(4) },
+        { day: past(4), outcome: 'missed', next: past(7) },
+      ]
+      if (i < 34) history.push({ day: past(7), outcome: i % 3 === 0 ? 'missed' : 'contacted', next: past(23) })
+      history.push({ day: past(23), outcome: 'planned', next: past(28), agreement: {
+        skill: 'Excel', practice: 'Preparar una tabla de datos', proof: 'Una planilla', training: 'Práctica de fórmulas',
+      } }, { day: past(30), outcome: 'contacted', next: past(34),
+        ...(i < 33 && { agreementResult: i % 4 === 0 ? 'late' as const : 'onTime' as const }) },
+      { day: past(34), outcome: 'closed', next: '' })
+      people.push({ code: 'DEMO-' + (300 + i), ownerId: members[i % 3].id, role: 'Caso histórico ficticio',
+        situation: 'followup', setting: 'individual', created: past(0), date: past(1), history })
+    }
   }
   // A completed observation window lets the demo show outcomes without advancing the clock.
   const cohort = monthKey(today, -4)
@@ -97,6 +116,6 @@ export default async function OfficeExample({ searchParams }: { searchParams: Pr
     { id: 'interview', title: 'Práctica de entrevistas', date: today, capacity: 4, status: 'open',
       enrolled: ['OM-101', 'OM-102'], present: [] },
   ] }
-  return <MunicipalPanel showPortal={vista === 'portal'} showImpact={vista === 'impacto'} showTeam={vista === 'equipo'} showCopilot={vista === 'copiloto'} showCompanies={vista === 'vacantes'} initial={{ role: 'staff', name: 'Oficina de ejemplo', office, today,
+  return <MunicipalPanel showPrevention={vista === 'prevencion'} showPortal={vista === 'portal'} showImpact={vista === 'impacto'} showTeam={vista === 'equipo'} showCopilot={vista === 'copiloto'} showCompanies={vista === 'vacantes'} initial={{ role: 'staff', name: 'Oficina de ejemplo', office, today,
     team: { members, userId: 'example', supervisor: true }, report: summarize(office, today), revision: 0, officeId: 'example', userId: 'example' }} />
 }
