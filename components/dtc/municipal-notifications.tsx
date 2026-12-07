@@ -94,7 +94,7 @@ export function MunicipalNotifications({ items, today, onOpen, read, markRead, e
             if (!expanded) filter(unread.length > 0)
             setExpanded(!expanded)
           }}>
-          {expanded ? 'Cerrar' : 'Ver'}<span className="sr-only sm:not-sr-only">notificaciones</span>
+          {expanded ? 'Cerrar' : 'Ver'}<span className="sr-only sm:not-sr-only"> notificaciones</span>
           <ChevronDown aria-hidden size={16} className={expanded ? 'rotate-180' : ''} />
         </button>
       </div>

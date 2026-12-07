@@ -59,8 +59,8 @@ export function MunicipalPortalShell(props: Props) {
           {error}<button className="min-h-11 font-bold underline" onClick={() => setError('')}>Cerrar</button>
         </div>}
         <MunicipalNotifications items={items} today={today}
-          read={props.onBack ? props.demoRead : inbox.read}
-          markRead={props.onBack ? props.onDemoRead : inbox.markRead}
+          read={'demoRead' in props ? props.demoRead : inbox.read}
+          markRead={'onDemoRead' in props ? props.onDemoRead : inbox.markRead}
           error={inbox.error} onOpen={item => {
             const target = item.anchor
             if (!target) return
